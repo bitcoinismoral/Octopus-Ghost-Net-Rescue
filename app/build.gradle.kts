@@ -15,6 +15,17 @@ android {
         versionName = "1.1.0"
     }
 
+    // A fixed, public debug key so test builds from any machine (including CI) can update each other.
+    // It is NOT a release key: F-Droid builds and signs its own release APKs.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
