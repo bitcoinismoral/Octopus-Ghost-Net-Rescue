@@ -87,7 +87,7 @@ class Octopus(var x: Float, var y: Float, rng: Random) {
     var vx = 0f
     var vy = 0f
     var facing = if (rng.nextBoolean()) 1f else -1f
-    val size = 24f + rng.nextFloat() * 10f
+    val size = 34f + rng.nextFloat() * 12f
     val color = PALETTE[rng.nextInt(PALETTE.size)]
     var camo = 0f
     var camoColor = SAND

@@ -843,41 +843,41 @@ class Renderer {
         if (g.factTime <= 0f) return
         val u = h / 100f
         val a = clamp(min(g.factTime, Game.FACT_TIME - g.factTime) / 0.5f, 0f, 1f)
-        // Keep the banner between the two thumb controls; on narrow screens put it above them.
-        var maxW = w - 78f * u
-        var bottom = h - 2.5f * u
+        // A compact banner between the two thumb controls; on narrow screens it sits above them.
+        var maxW = min(w - 78f * u, 150f * u)
+        var bottom = h - 2f * u
         if (maxW < 75f * u) {
             maxW = w - 8f * u
-            bottom = h - 34f * u
+            bottom = h - 31f * u
         }
-        var size = 4.2f * u
+        var size = 3.3f * u
         text.textSize = size
-        var lines = wrap(f.text, maxW - 5f * u)
+        var lines = wrap(f.text, maxW - 4f * u)
         var tries = 0
-        while (lines.size > 3 && tries < 3) {
-            size *= 0.9f
+        while (lines.size > 2 && tries < 4) {
+            size *= 0.92f
             text.textSize = size
-            lines = wrap(f.text, maxW - 5f * u)
+            lines = wrap(f.text, maxW - 4f * u)
             tries++
         }
         var maxLine = 0f
         for (l in lines) maxLine = max(maxLine, text.measureText(l))
-        val headerSize = 2.6f * u
-        val lh = size * 1.22f
-        val boxH = 1.4f * u + headerSize + 0.8f * u + lines.size * lh + 1.2f * u
-        val boxW = min(maxW, maxLine + 5f * u)
+        val headerSize = 2.1f * u
+        val lh = size * 1.2f
+        val boxH = 1f * u + headerSize + 0.4f * u + lines.size * lh + 0.9f * u
+        val boxW = min(maxW, maxLine + 4f * u)
         rect.set(w / 2f - boxW / 2f, bottom - boxH, w / 2f + boxW / 2f, bottom)
-        fill.color = withAlpha(0xFF04182B.toInt(), (185 * a).toInt())
-        c.drawRoundRect(rect, 2f * u, 2f * u, fill)
+        fill.color = withAlpha(0xFF04182B.toInt(), (150 * a).toInt())
+        c.drawRoundRect(rect, 1.6f * u, 1.6f * u, fill)
         text.textAlign = Paint.Align.CENTER
         text.textSize = headerSize
         val octo = f.kind == FactKind.OCTOPUS
         text.color = withAlpha(if (octo) ACCENT else BLUE_ACCENT, (255 * a).toInt())
         val top = rect.top
-        c.drawText(if (octo) "OCTOPUS FACT" else "GHOST NET FACT", w / 2f, top + 1.4f * u + headerSize * 0.85f, text)
+        c.drawText(if (octo) "OCTOPUS FACT" else "GHOST NET FACT", w / 2f, top + 1f * u + headerSize * 0.85f, text)
         text.textSize = size
         text.color = withAlpha(WHITE, (255 * a).toInt())
-        var y = top + 1.4f * u + headerSize + 0.8f * u
+        var y = top + 1f * u + headerSize + 0.4f * u
         for (l in lines) {
             y += lh
             c.drawText(l, w / 2f, y - lh * 0.22f, text)
