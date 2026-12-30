@@ -2,7 +2,11 @@ package io.github.bitcoinismoral.octopusrescue
 
 import kotlin.random.Random
 
-enum class FactKind { OCTOPUS, GHOST_GEAR }
+enum class FactKind(val label: String) {
+    OCTOPUS("OCTOPUS FACT"),
+    MIND("OCTOPUS MINDS"),
+    GHOST_GEAR("GHOST NET FACT")
+}
 
 class Fact(val kind: FactKind, val text: String)
 
@@ -42,6 +46,27 @@ object Facts {
         "Octopuses can feel low-frequency vibrations in the water, so they can sense things like approaching boat engines."
     )
 
+    /** Octopus intelligence, sentience, and why they matter for their own sake. */
+    val mind = listOf(
+        "Octopus intelligence evolved completely separately from ours. Our last common ancestor was a tiny worm-like animal more than 500 million years ago.",
+        "Philosopher Peter Godfrey-Smith has written that meeting an octopus is probably the closest we will come to meeting an intelligent alien.",
+        "In a 2021 study, octopuses avoided a place where they had felt pain and preferred a place where they got pain relief: strong evidence that pain feels bad to them, not just a reflex.",
+        "In 2024, dozens of leading scientists and philosophers signed the New York Declaration on Animal Consciousness, saying there's at least a realistic possibility that octopuses have conscious experiences.",
+        "The New York Declaration says that when an animal may be conscious, it's irresponsible to ignore that possibility in decisions that affect it.",
+        "A 2021 scientific review for the UK government found strong evidence that octopuses and other cephalopods are sentient: they can feel pain and pleasure.",
+        "Many philosophers argue that a being who can feel pain and joy matters for its own sake, not just for what it's useful for. By that standard, every octopus counts.",
+        "Individual octopuses have distinct personalities: some are bold, some shy, some curious. Each one you free is a someone, not a something.",
+        "Octopuses live solitary lives and get no lessons from their parents, yet they solve puzzles, use tools and learn mazes within their short lives.",
+        "Octopuses can learn to tell apart shapes, patterns and even individual people, and they remember what they've learned.",
+        "Aquarium keepers have reported octopuses squirting water at lights that bothered them, and at particular people they seemed to dislike.",
+        "Since 2010, European Union law has protected cephalopods like octopuses used in scientific research, the only invertebrates covered.",
+        "In 2024 Washington State became the first place in the world to ban octopus farming, and California banned it later that year.",
+        "Octopuses explore new objects with obvious curiosity, often investigating things that have nothing to do with food.",
+        "Learning about minds so different from ours helps us understand what minds and consciousness are, one reason scientists call octopuses uniquely important.",
+        "Valuing octopuses isn't about how useful they are to us. A creature that can experience its own life has a life that matters to it.",
+        "Octopuses show how intelligence can be spread through a body: most of their neurons are in their arms, which can taste, touch and decide."
+    )
+
     val ghostGear = listOf(
         "'Ghost gear' is fishing gear that has been lost or abandoned at sea. It can keep catching and killing animals for decades.",
         "Researchers estimate that about 2% of all fishing gear used worldwide ends up lost in the ocean every year.",
@@ -66,19 +91,28 @@ object Facts {
     )
 }
 
-/** Deals facts in a shuffled order, alternating octopus facts and ghost-gear facts, without repeats. */
+/**
+ * Deals facts in a shuffled order without repeats, cycling through octopus-minds facts,
+ * ghost-gear facts and general octopus facts.
+ */
 class FactDeck(seed: Int = 0) {
     private val rng = Random(seed + 12345)
-    private val octo = ArrayList<String>()
-    private val gear = ArrayList<String>()
-    private var nextOcto = true
+    private val piles = HashMap<FactKind, ArrayList<String>>()
+    private val order = listOf(FactKind.MIND, FactKind.GHOST_GEAR, FactKind.OCTOPUS)
+    private var index = 0
 
     fun next(): Fact {
-        val kind = if (nextOcto) FactKind.OCTOPUS else FactKind.GHOST_GEAR
-        nextOcto = !nextOcto
-        val pile = if (kind == FactKind.OCTOPUS) octo else gear
+        val kind = order[index % order.size]
+        index++
+        val pile = piles.getOrPut(kind) { ArrayList() }
         if (pile.isEmpty()) {
-            pile.addAll(if (kind == FactKind.OCTOPUS) Facts.octopus else Facts.ghostGear)
+            pile.addAll(
+                when (kind) {
+                    FactKind.OCTOPUS -> Facts.octopus
+                    FactKind.MIND -> Facts.mind
+                    FactKind.GHOST_GEAR -> Facts.ghostGear
+                }
+            )
             pile.shuffle(rng)
         }
         return Fact(kind, pile.removeAt(pile.size - 1))

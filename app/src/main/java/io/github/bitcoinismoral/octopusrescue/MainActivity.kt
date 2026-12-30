@@ -1,7 +1,10 @@
 package io.github.bitcoinismoral.octopusrescue
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -18,7 +21,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         game = Game(Prefs(getSharedPreferences("octopus_rescue", Context.MODE_PRIVATE)))
-        view = GameView(this, game) { finish() }
+        view = GameView(this, game, { finish() }, ::sendEmail)
         setContentView(view)
         view.requestFocus()
         hideSystemUi()
@@ -26,6 +29,22 @@ class MainActivity : Activity() {
             val cb = OnBackInvokedCallback { view.onBack() }
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb)
             backCallback = cb
+        }
+    }
+
+    /** Hands a pre-filled email to the player's own mail app. The game itself never sends anything. */
+    private fun sendEmail(to: String, subject: String, body: String): Boolean {
+        val uri = Uri.parse("mailto:" + Uri.encode(to) + "?subject=" + Uri.encode(subject) + "&body=" + Uri.encode(body))
+        val intent = Intent(Intent.ACTION_SENDTO, uri).apply {
+            putExtra(Intent.EXTRA_EMAIL, arrayOf(to))
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, body)
+        }
+        return try {
+            startActivity(intent)
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
         }
     }
 

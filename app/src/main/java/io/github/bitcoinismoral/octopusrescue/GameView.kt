@@ -8,18 +8,26 @@ import android.graphics.RectF
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import java.util.Locale
 import kotlin.math.min
 import kotlin.math.sqrt
 
 /** The single game view: runs the loop from onDraw, routes touch and key input, and draws menus. */
 @SuppressLint("ViewConstructor")
-class GameView(context: Context, private val game: Game, private val onExit: () -> Unit) : View(context) {
+class GameView(
+    context: Context,
+    private val game: Game,
+    private val onExit: () -> Unit,
+    /** Opens the player's email app; returns false if there is none. */
+    private val onEmail: (to: String, subject: String, body: String) -> Boolean
+) : View(context) {
     private val renderer = Renderer()
     private val controls = Controls()
     private val buttons = ArrayList<UiButton>()
     private val pauseRect = RectF()
     private var last = 0L
     private var infoReturn = Screen.TITLE
+    private var shopTab = ShopCategory.SUIT
 
     private var joyId = -1
     private var actId = -1
@@ -65,6 +73,7 @@ class GameView(context: Context, private val game: Game, private val onExit: () 
                 stackButtons(
                     w, 40f * u, u,
                     Triple("Resume", true) { game.resume() },
+                    Triple("Shop", false) { openInfo(Screen.SHOP) },
                     Triple("How to play", false) { openInfo(Screen.HOWTO) },
                     Triple("Quit to menu", false) { game.toTitle() }
                 )
@@ -86,8 +95,17 @@ class GameView(context: Context, private val game: Game, private val onExit: () 
                 renderer.drawTitleBackdrop(canvas, game, w, h)
                 drawInfo(canvas, w, h, u, "About", ABOUT)
             }
+            Screen.SHOP -> {
+                renderer.drawTitleBackdrop(canvas, game, w, h)
+                drawShop(canvas, w, h, u)
+            }
+            Screen.CLEANUP -> {
+                renderer.drawTitleBackdrop(canvas, game, w, h)
+                drawCleanup(canvas, w, h, u)
+            }
         }
-        for (b in buttons) renderer.drawButton(canvas, b, u)
+        for (b in buttons) if (b.label.isNotEmpty()) renderer.drawButton(canvas, b, u)
+        if (game.screen != Screen.PLAYING) renderer.drawToast(canvas, game, w, h)
         if (running) postInvalidateOnAnimation()
     }
 
@@ -121,11 +139,26 @@ class GameView(context: Context, private val game: Game, private val onExit: () 
             items.add(Triple("Dive in", true) { game.continueGame() })
         } else {
             items.add(Triple("Continue: Reef ${p.level}", true) { game.continueGame() })
-            items.add(Triple("Start over", false) { game.newGame() })
         }
+        items.add(Triple("Shop (${p.bags} bags)", false) { openInfo(Screen.SHOP) })
+        items.add(Triple("Real-world cleanup", false) { openInfo(Screen.CLEANUP) })
         items.add(Triple("How to play", false) { openInfo(Screen.HOWTO) })
         items.add(Triple("About", false) { openInfo(Screen.ABOUT) })
-        stackButtons(w, 40f * u, u, *items.toTypedArray())
+        if (p.level > 1) items.add(Triple("Start over", false) { game.newGame() })
+        gridButtons(w, 40f * u, u, items)
+    }
+
+    private fun gridButtons(w: Int, top: Float, u: Float, items: List<Triple<String, Boolean, () -> Unit>>) {
+        val bw = 50f * u
+        val bh = 10f * u
+        val gap = 2.5f * u
+        for ((i, item) in items.withIndex()) {
+            val col = i % 2
+            val row = i / 2
+            val x = w / 2f + (if (col == 0) -bw - gap / 2f else gap / 2f)
+            val y = top + row * (bh + gap)
+            buttons.add(UiButton(item.first, RectF(x, y, x + bw, y + bh), item.second, item.third))
+        }
     }
 
     private fun openInfo(screen: Screen) {
@@ -157,31 +190,190 @@ class GameView(context: Context, private val game: Game, private val onExit: () 
         val r = RectF(w / 2f - panelW / 2f, 5f * u, w / 2f + panelW / 2f, h - 5f * u)
         renderer.drawPanel(c, r, u)
         renderer.drawText(c, "Reef ${game.level} is clear!", w / 2f, r.top + 10f * u, 6.5f * u, 0xFFFFD2B0.toInt(), Paint.Align.CENTER, false)
-        var y = r.top + 19f * u
+        var y = r.top + 17f * u
         val lines = listOf(
             "Ghost nets removed: ${game.netsThisLevel}",
             "Octopuses freed: ${game.freedThisLevel}",
             "Octopuses lost to trawls: ${game.lostThisLevel}",
-            "Boats driven off: ${game.boatsRepelled}"
+            "Boats driven off: ${game.boatsRepelled}",
+            "Plastic bags collected: ${game.bagsThisLevel}"
         )
         for (l in lines) {
             renderer.drawText(c, l, w / 2f, y, 3.8f * u, Renderer.WHITE, Paint.Align.CENTER, false)
-            y += 5.2f * u
+            y += 4.6f * u
         }
         val f = game.levelEndFact
         if (f != null) {
-            val octo = f.kind == FactKind.OCTOPUS
             renderer.drawText(
-                c, if (octo) "OCTOPUS FACT" else "GHOST NET FACT", w / 2f, y + 2f * u, 2.8f * u,
-                if (octo) Renderer.ACCENT else Renderer.BLUE_ACCENT, Paint.Align.CENTER, false
+                c, f.kind.label, w / 2f, y + 2f * u, 2.8f * u,
+                renderer.factColor(f.kind), Paint.Align.CENTER, false
             )
             renderer.drawParagraph(c, f.text, w / 2f, y + 2.5f * u, panelW - 14f * u, 3.4f * u, 0xFFDDEEFF.toInt(), Paint.Align.CENTER)
         }
-        val bw = 40f * u
+        val bw = 34f * u
         val bh = 10f * u
         val by = r.bottom - bh - 3f * u
-        buttons.add(UiButton("Next reef", RectF(w / 2f + 1.5f * u, by, w / 2f + 1.5f * u + bw, by + bh), true) { game.nextLevel() })
-        buttons.add(UiButton("Menu", RectF(w / 2f - 1.5f * u - bw, by, w / 2f - 1.5f * u, by + bh), false) { game.toTitle() })
+        buttons.add(UiButton("Menu", RectF(w / 2f - bw * 1.5f - 2f * u, by, w / 2f - bw * 0.5f - 2f * u, by + bh), false) { game.toTitle() })
+        buttons.add(UiButton("Shop", RectF(w / 2f - bw * 0.5f, by, w / 2f + bw * 0.5f, by + bh), false) {
+            infoReturn = Screen.TITLE
+            game.screen = Screen.SHOP
+        })
+        buttons.add(UiButton("Next reef", RectF(w / 2f + bw * 0.5f + 2f * u, by, w / 2f + bw * 1.5f + 2f * u, by + bh), true) { game.nextLevel() })
+    }
+
+    // ------------------------------------------------------------------ shop
+
+    private fun drawShop(c: Canvas, w: Int, h: Int, u: Float) {
+        val p = game.prefs
+        val t = game.time
+        val r = RectF(3f * u, 3f * u, w - 3f * u, h - 3f * u)
+        renderer.drawPanel(c, r, u)
+        renderer.drawText(c, "Shop", r.left + 5f * u, r.top + 8.5f * u, 6f * u, 0xFFFFD2B0.toInt(), Paint.Align.LEFT, false)
+        renderer.drawText(c, "${p.bags} plastic bags", r.right - 5f * u, r.top + 8f * u, 3.8f * u, Renderer.WHITE, Paint.Align.RIGHT, false)
+        renderer.drawBagShape(
+            c, r.right - 8f * u - renderer.measure("${p.bags} plastic bags", 3.8f * u), r.top + 6f * u,
+            2.6f * u, 0xFFF2F2F2.toInt(), 0f, false
+        )
+
+        // Tabs
+        val tabW = 30f * u
+        for ((i, cat) in ShopCategory.values().withIndex()) {
+            val x = r.left + 5f * u + i * (tabW + 2f * u)
+            buttons.add(UiButton(cat.title, RectF(x, r.top + 11.5f * u, x + tabW, r.top + 19.5f * u), cat == shopTab) { shopTab = cat })
+        }
+
+        // Preview of the equipped diver
+        val previewW = min(56f * u, w * 0.3f)
+        val px = r.left + previewW * 0.58f
+        val py = r.top + (r.height() + 20f * u) / 2f
+        val pose = when (shopTab) {
+            ShopCategory.SUIT -> 0
+            ShopCategory.CUTTER -> 1
+            ShopCategory.HARPOON -> 2
+        }
+        renderer.drawDiverPreview(c, px, py, previewW / 175f, p.suit, p.cutter, p.harpoon, pose, t)
+        val stat = when (shopTab) {
+            ShopCategory.SUIT -> Shop.suit(p.suit).name
+            ShopCategory.CUTTER -> String.format(Locale.US, "Cuts nets x%.2f", Shop.cutter(p.cutter).mult)
+            ShopCategory.HARPOON -> String.format(Locale.US, "Pokes hulls x%.2f", Shop.harpoon(p.harpoon).mult)
+        }
+        renderer.drawText(c, stat, px, r.bottom - 6f * u, 3f * u, 0xFFBFE6F5.toInt(), Paint.Align.CENTER, false)
+
+        // Item cards
+        data class Item(val id: String, val name: String, val price: Int, val mult: Float)
+        val items = when (shopTab) {
+            ShopCategory.SUIT -> Shop.suits.map { Item(it.id, it.name, it.price, 0f) }
+            ShopCategory.CUTTER -> Shop.cutters.map { Item(it.id, it.name, it.price, it.mult) }
+            ShopCategory.HARPOON -> Shop.harpoons.map { Item(it.id, it.name, it.price, it.mult) }
+        }
+        val x0 = r.left + previewW + 4f * u
+        val x1 = r.right - 4f * u
+        val y0 = r.top + 23f * u
+        val y1 = r.bottom - 4f * u
+        val cols = if ((x1 - x0) / 3f > 34f * u) 3 else 2
+        val rows = (items.size + cols - 1) / cols
+        val gap = 2f * u
+        val cardW = (x1 - x0 - (cols - 1) * gap) / cols
+        val cardH = min(24f * u, (y1 - y0 - (rows - 1) * gap) / rows)
+        for ((i, item) in items.withIndex()) {
+            val cx = x0 + (i % cols) * (cardW + gap)
+            val cy = y0 + (i / cols) * (cardH + gap)
+            val rect = RectF(cx, cy, cx + cardW, cy + cardH)
+            val owned = p.owns(shopTab, item.id)
+            val equipped = p.equipped(shopTab) == item.id
+            renderer.drawCard(c, rect, u, equipped, owned || p.bags >= item.price)
+            val iconY = cy + cardH * 0.36f
+            if (shopTab == ShopCategory.SUIT) {
+                renderer.drawDiverPreview(c, cx + cardW * 0.55f, iconY, min(cardW * 0.6f / 160f, cardH * 0.4f / 60f), item.id, p.cutter, p.harpoon, 0, t)
+            } else {
+                renderer.drawToolIcon(c, shopTab, item.id, cx + cardW / 2f, iconY, min(cardW * 0.5f, cardH * 1.1f), t)
+            }
+            renderer.drawText(c, item.name, cx + 2f * u, cy + cardH - 2.2f * u, 2.8f * u, Renderer.WHITE, Paint.Align.LEFT, false)
+            val status = when {
+                equipped -> "Equipped"
+                owned -> "Owned"
+                else -> "${item.price}"
+            }
+            val statusColor = when {
+                equipped -> 0xFFFFB37A.toInt()
+                owned -> 0xFFBFE6F5.toInt()
+                p.bags >= item.price -> 0xFF8FE3A8.toInt()
+                else -> 0xFFB0B8C0.toInt()
+            }
+            renderer.drawText(c, status, cx + cardW - 2f * u, cy + cardH - 2.2f * u, 2.8f * u, statusColor, Paint.Align.RIGHT, false)
+            if (!owned) {
+                renderer.drawBagShape(
+                    c, cx + cardW - 3.8f * u - renderer.measure(status, 2.8f * u), cy + cardH - 3.6f * u,
+                    1.7f * u, 0xFFF2F2F2.toInt(), 0f, false
+                )
+            }
+            if (item.mult > 0f) {
+                renderer.drawText(c, String.format(Locale.US, "x%.2f", item.mult), cx + 2f * u, cy + 4f * u, 2.4f * u, 0xFFBFE6F5.toInt(), Paint.Align.LEFT, false)
+            }
+            val cat = shopTab
+            buttons.add(UiButton("", rect, false) { game.toast(game.buyOrEquip(cat, item.id)) })
+        }
+
+        val bw = 22f * u
+        buttons.add(UiButton("Back", RectF(r.right - bw - 4f * u, r.top + 11.5f * u, r.right - 4f * u, r.top + 19.5f * u), false) { closeInfo() })
+    }
+
+    // ------------------------------------------------------------------ real-world cleanup pledge
+
+    private fun claimCode(milestone: Int): String {
+        val raw = "${game.prefs.installId}:$milestone:${game.prefs.lifetimeBags}"
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray())
+        return digest.take(4).joinToString("") { "%02X".format(it) }
+    }
+
+    private fun drawCleanup(c: Canvas, w: Int, h: Int, u: Float) {
+        val p = game.prefs
+        val panelW = min(w - 8f * u, 150f * u)
+        val r = RectF(w / 2f - panelW / 2f, 4f * u, w / 2f + panelW / 2f, h - 4f * u)
+        renderer.drawPanel(c, r, u)
+        renderer.drawText(c, "Real-world cleanup", w / 2f, r.top + 9f * u, 6f * u, 0xFFFFD2B0.toInt(), Paint.Align.CENTER, false)
+        var y = renderer.drawParagraph(c, PLEDGE, r.left + 5f * u, r.top + 12f * u, panelW - 10f * u, 3.2f * u, Renderer.WHITE, Paint.Align.LEFT)
+
+        // Progress toward the next milestone
+        val claimable = game.canClaimMilestone
+        val into = if (claimable) Game.MILESTONE else p.lifetimeBags % Game.MILESTONE
+        y += 3f * u
+        val bar = RectF(r.left + 5f * u, y, r.right - 5f * u, y + 3.4f * u)
+        renderer.drawProgress(c, bar, into / Game.MILESTONE.toFloat(), u)
+        y += 8f * u
+        renderer.drawText(
+            c, "Lifetime bags: ${p.lifetimeBags}    Cleanups claimed: ${p.claimedMilestones}",
+            w / 2f, y, 3.2f * u, 0xFFBFE6F5.toInt(), Paint.Align.CENTER, false
+        )
+        y += 3f * u
+
+        val bw = 60f * u
+        val by = r.bottom - 13f * u
+        if (claimable) {
+            val milestone = p.claimedMilestones + 1
+            buttons.add(UiButton("Email my ${Game.MILESTONE} bags", RectF(w / 2f - bw / 2f, by - 12f * u, w / 2f + bw / 2f, by - 2f * u), true) {
+                val code = claimCode(milestone)
+                val body = "Hi! I collected ${p.lifetimeBags} plastic bags in Octopus Ghost Net Rescue " +
+                    "(cleanup milestone #$milestone).\n\n" +
+                    "Claim code: $code\n" +
+                    "Ghost nets removed: ${p.totalNets}\n" +
+                    "Octopuses freed: ${p.totalFreed}\n\n" +
+                    "Sent from the game's Real-world cleanup screen."
+                if (onEmail(CLEANUP_EMAIL, "Octopus Ghost Net Rescue: ${Game.MILESTONE} bags collected!", body)) {
+                    game.markMilestoneClaimed()
+                    game.toast("Thank you! Send the email from your mail app to claim your real-world cleanup.")
+                } else {
+                    game.toast("No email app found. Email $CLEANUP_EMAIL with your claim code: $code")
+                }
+            })
+        } else {
+            renderer.drawText(
+                c, "${Game.MILESTONE - into} more bags until your next real-world cleanup",
+                w / 2f, by - 5f * u, 3.6f * u, 0xFF8FE3A8.toInt(), Paint.Align.CENTER, false
+            )
+        }
+        val backW = 34f * u
+        buttons.add(UiButton("Back", RectF(w / 2f - backW / 2f, r.bottom - 13f * u, w / 2f + backW / 2f, r.bottom - 3f * u), false) { closeInfo() })
     }
 
     // ------------------------------------------------------------------ input
@@ -356,7 +548,7 @@ class GameView(context: Context, private val game: Game, private val onExit: () 
                 resetControls()
             }
             Screen.PAUSED -> game.resume()
-            Screen.HOWTO, Screen.ABOUT -> closeInfo()
+            Screen.HOWTO, Screen.ABOUT, Screen.SHOP, Screen.CLEANUP -> closeInfo()
             Screen.LEVEL_DONE -> game.toTitle()
             Screen.TITLE -> {
                 onExit()
@@ -367,6 +559,13 @@ class GameView(context: Context, private val game: Game, private val onExit: () 
     }
 
     private companion object {
+        const val CLEANUP_EMAIL = "Bitcoinismoral@protonmail.com"
+
+        val PLEDGE = """
+            Every 1,000 plastic bags you collect in the game (lifetime total; spending bags in the shop doesn't count against you), you can email your result to the developer. For each one, the developer has personally pledged to go to a beach and collect one real bag of trash.
+            Sending opens your own email app, so the developer will see your email address. Nothing is sent unless you press send. This is a volunteer pledge by the developer, not an app store promise.
+        """.trimIndent()
+
         val HOW_TO = """
             Swim: touch and drag anywhere on the left half of the screen.
             Act: hold anywhere on the right half. Near a net you cut it; under a boat you poke holes in its hull.
@@ -374,6 +573,7 @@ class GameView(context: Context, private val game: Game, private val onExit: () 
             Octopus helpers: freed octopuses pick nets apart with their dexterous arms, explore and find trapped octopuses, and camouflage themselves when a boat comes. If a trawl does catch one, it may squirt ink and jet away.
             Boats: fishing boats lower trawl nets and dump old nets overboard. Swim up under the hull and poke holes until it gives up and heads back to port. If you're quick, the crew lets go of any octopuses they caught.
             Air: your air runs down underwater. Swim to the surface to breathe.
+            Plastic bags: swim into floating bags to collect them. Spend them in the shop on new suits, cutters and harpoons. Every 1,000 bags you collect can turn into a real beach cleanup (see Real-world cleanup).
             Keyboard and controllers work too: arrows or WASD to swim, Space or A to act.
         """.trimIndent()
 

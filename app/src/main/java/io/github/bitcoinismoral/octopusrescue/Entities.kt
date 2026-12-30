@@ -106,6 +106,7 @@ class Octopus(var x: Float, var y: Float, rng: Random) {
     var discovered = false
     var inkCooldown = 0f
     var lastTrawlChecked = -1
+    var trawlExposure = 0f
     var bodyAngle = 0f
 
     companion object {
@@ -155,4 +156,14 @@ class Particle(
 /** Divers attach lift bags to hauled-out nets so they float to the surface for collection. */
 class LiftBag(var x: Float, var y: Float, val size: Float) {
     var floatTime = 0f
+}
+
+/** A floating plastic bag. Collect them to spend in the shop. */
+class PlasticBag(var x: Float, var y: Float, rng: Random) {
+    var vx = (rng.nextFloat() - 0.5f) * 18f
+    val phase = rng.nextFloat() * TAU
+    val size = 26f + rng.nextFloat() * 8f
+    val tint = if (rng.nextFloat() < 0.25f) 0xFFBFD9FF.toInt() else 0xFFF2F2F2.toInt()
+    var collected = false
+    var pickTime = 0f
 }

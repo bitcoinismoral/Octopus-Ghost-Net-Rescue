@@ -9,7 +9,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-enum class Screen { TITLE, HOWTO, ABOUT, PLAYING, PAUSED, LEVEL_DONE }
+enum class Screen { TITLE, HOWTO, ABOUT, SHOP, CLEANUP, PLAYING, PAUSED, LEVEL_DONE }
 
 /**
  * All game rules and simulation. Has no Android drawing code: [Renderer] draws it and
@@ -23,11 +23,14 @@ class Game(val prefs: Prefs) {
         const val HELPER_CUT = 0.3f
         const val REACH = 70f
         const val HOLE_TIME = 0.55f
-        const val TRAWL_HALF_W = 115f
+        const val TRAWL_HALF_W = 135f
         const val TRAWL_HALF_H = 80f
         const val TOAST_TIME = 3.8f
         const val FACT_TIME = 11f
         const val MAX_PARTICLES = 700
+        const val BAG_REACH = 58f
+        const val MAX_BAGS = 26
+        const val MILESTONE = 1000
     }
 
     var screen = Screen.TITLE
@@ -40,6 +43,8 @@ class Game(val prefs: Prefs) {
     val octopuses = ArrayList<Octopus>()
     val particles = ArrayList<Particle>()
     val liftBags = ArrayList<LiftBag>()
+    val bags = ArrayList<PlasticBag>()
+    private var nextBagIn = 6f
     var boat: Boat? = null
         private set
     var time = 0f
@@ -69,6 +74,12 @@ class Game(val prefs: Prefs) {
     var netsThisLevel = 0
         private set
     var boatsRepelled = 0
+        private set
+    var bagsThisLevel = 0
+        private set
+
+    /** Brief HUD pulse when a bag is picked up. */
+    var bagPulse = 0f
         private set
 
     var toastText = ""
@@ -136,15 +147,18 @@ class Game(val prefs: Prefs) {
         octopuses.clear()
         particles.clear()
         liftBags.clear()
+        bags.clear()
         boat = null
         diver.reset(160f, SURFACE_Y + 70f)
         freedThisLevel = 0
         lostThisLevel = 0
         netsThisLevel = 0
         boatsRepelled = 0
-        holesNeeded = min(6, 3 + (n - 1) / 2)
-        boatInterval = max(24f, 50f - 4f * n)
-        nextBoatIn = if (n == 1) 32f else 22f
+        bagsThisLevel = 0
+        holesNeeded = min(7, 3 + n / 2)
+        boatInterval = max(18f, 40f - 3f * n)
+        nextBoatIn = if (n == 1) 26f else 16f
+        nextBagIn = 6f
         oxygenSeconds = 95f
         completeTimer = -1f
         toastTime = 0f
@@ -192,6 +206,8 @@ class Game(val prefs: Prefs) {
             net.trapped.add(o)
             octopuses.add(o)
         }
+        val bagCount = min(40, 10 + 3 * n)
+        for (i in 0 until bagCount) spawnBag(250f + rng.nextFloat() * (width - 350f))
         screen = Screen.PLAYING
         toast(
             if (n == 1) "Reef 1: cut away the ghost nets and free the trapped octopuses!"
@@ -204,13 +220,14 @@ class Game(val prefs: Prefs) {
     fun update(dt: Float) {
         time += dt
         updateMessages(dt)
-        if (screen == Screen.LEVEL_DONE || screen == Screen.TITLE) {
+        if (screen != Screen.PLAYING && screen != Screen.PAUSED) {
             updateParticles(dt)
             return
         }
         if (screen != Screen.PLAYING) return
         updateDiver(dt)
         updateNets(dt)
+        updateBags(dt)
         updateBoat(dt)
         updateOctopuses(dt)
         updateParticles(dt)
@@ -225,6 +242,7 @@ class Game(val prefs: Prefs) {
             toastTime = TOAST_TIME
         }
         if (factTime > 0f) factTime -= dt
+        if (bagPulse > 0f) bagPulse -= dt
     }
 
     fun toast(msg: String) {
@@ -315,7 +333,7 @@ class Game(val prefs: Prefs) {
             when (target) {
                 is GhostNet -> {
                     d.facing = if (target.cx >= d.x) 1f else -1f
-                    cutNet(target, DIVER_CUT * dt, d.x + d.facing * 50f, d.y + 8f)
+                    cutNet(target, DIVER_CUT * Shop.cutter(prefs.cutter).mult * dt, d.x + d.facing * 50f, d.y + 8f)
                 }
                 is Boat -> pokeHull(target, dt)
             }
@@ -647,10 +665,10 @@ class Game(val prefs: Prefs) {
                     // The fish finder follows the octopus to wherever it hides.
                     b.targetX = clamp(q.tx + b.dir * 160f, 300f, world.width - 300f)
                 }
-                b.x += b.dir * 130f * dt
+                b.x += b.dir * 160f * dt
                 if ((b.x - b.targetX) * b.dir >= 0f) {
                     b.state = BoatState.WAITING
-                    b.timer = 3.5f
+                    b.timer = 2f
                 }
             }
             BoatState.WAITING -> {
@@ -691,7 +709,7 @@ class Game(val prefs: Prefs) {
         val dir = if (rng.nextBoolean()) 1f else -1f
         val startX = if (dir > 0f) -350f else world.width + 350f
         val free = octopuses.filter { it.state == OctoState.FREE }
-        val quarry = if (free.isNotEmpty() && rng.nextFloat() < 0.8f) free[rng.nextInt(free.size)] else null
+        val quarry = if (free.isNotEmpty()) free[rng.nextInt(free.size)] else null
         val aim = quarry?.x ?: (diver.x + (rng.nextFloat() - 0.5f) * 600f)
         // The trawl hangs behind the stern, so stop the boat ahead of the aim point.
         val target = clamp(aim + dir * 160f, 300f, world.width - 300f)
@@ -709,21 +727,36 @@ class Game(val prefs: Prefs) {
         tr.x = b.sternX()
         when (tr.state) {
             TrawlState.LOWERING -> {
-                tr.y += 85f * dt
+                tr.y += 110f * dt
                 val bottom = world.seabedY(tr.x) - 85f
                 if (tr.y >= bottom) {
                     tr.y = bottom
                     tr.state = TrawlState.SWEEPING
-                    tr.timer = 6f
+                    tr.timer = 9f
                 }
-                checkCatch(tr)
+                checkCatch(tr, dt)
             }
             TrawlState.SWEEPING -> {
-                b.x += b.dir * 38f * dt
+                // The skipper steers the trawl toward the nearest octopus the fish finder can see.
+                var chase: Octopus? = null
+                var best = 650f
+                for (o in octopuses) {
+                    if (o.state != OctoState.FREE) continue
+                    val dd = abs(o.x - tr.x)
+                    if (dd < best) {
+                        best = dd
+                        chase = o
+                    }
+                }
+                if (chase != null) {
+                    b.x += clamp(chase.x - tr.x, -70f * dt, 70f * dt)
+                } else {
+                    b.x += b.dir * 38f * dt
+                }
                 tr.x = b.sternX()
                 tr.y = world.seabedY(tr.x) - 85f
                 tr.timer -= dt
-                checkCatch(tr)
+                checkCatch(tr, dt)
                 if (tr.timer <= 0f) tr.state = TrawlState.RAISING
             }
             TrawlState.RAISING -> {
@@ -733,34 +766,47 @@ class Game(val prefs: Prefs) {
         }
     }
 
-    private fun checkCatch(tr: Trawl) {
+    /**
+     * Every ~0.8 s an octopus spends inside the moving trawl, it risks being caught.
+     * Camouflage lowers the risk a lot, but a trawl dragged right over an octopus can still scoop it up.
+     */
+    private fun checkCatch(tr: Trawl, dt: Float) {
         for (o in octopuses) {
-            if (o.state != OctoState.FREE || o.lastTrawlChecked == tr.id) continue
-            if (abs(o.x - tr.x) < TRAWL_HALF_W && o.y > tr.y - TRAWL_HALF_H && o.y < tr.y + TRAWL_HALF_H) {
+            if (o.state != OctoState.FREE) continue
+            val inside = abs(o.x - tr.x) < TRAWL_HALF_W && o.y > tr.y - TRAWL_HALF_H && o.y < tr.y + TRAWL_HALF_H
+            if (!inside) {
+                o.trawlExposure = 0f
+                continue
+            }
+            if (o.lastTrawlChecked != tr.id) {
                 o.lastTrawlChecked = tr.id
-                val p = when {
-                    o.camo > 0.85f -> 0.22f
-                    o.camo > 0.4f -> 0.5f
-                    else -> 0.85f
+                o.trawlExposure = 0.8f // the first pass is checked right away
+            }
+            o.trawlExposure += dt
+            if (o.trawlExposure < 0.8f) continue
+            o.trawlExposure = 0f
+            val p = when {
+                o.camo > 0.85f -> 0.3f
+                o.camo > 0.4f -> 0.6f
+                else -> 0.9f
+            }
+            if (rng.nextFloat() < p) {
+                if (o.inkCooldown <= 0f && rng.nextFloat() < 0.3f) {
+                    inkEscape(o, tr)
+                } else {
+                    o.state = OctoState.CAUGHT
+                    o.trawl = tr
+                    o.offX = (rng.nextFloat() - 0.5f) * 140f
+                    o.offY = rng.nextFloat() * 50f - 5f
+                    o.task = OctoTask.NONE
+                    o.net = null
+                    o.settled = false
+                    o.working = false
+                    tr.caught.add(o)
+                    toast("An octopus is caught in the trawl! Poke holes in the boat to make the crew let go!")
                 }
-                if (rng.nextFloat() < p) {
-                    if (o.inkCooldown <= 0f && rng.nextFloat() < 0.35f) {
-                        inkEscape(o, tr)
-                    } else {
-                        o.state = OctoState.CAUGHT
-                        o.trawl = tr
-                        o.offX = (rng.nextFloat() - 0.5f) * 120f
-                        o.offY = rng.nextFloat() * 50f - 5f
-                        o.task = OctoTask.NONE
-                        o.net = null
-                        o.settled = false
-                        o.working = false
-                        tr.caught.add(o)
-                        toast("An octopus is caught in the trawl! Poke holes in the boat to make the crew let go!")
-                    }
-                } else if (o.camo > 0.4f) {
-                    hint("camo", "Camouflaged! The trawl passed right over a hidden octopus.")
-                }
+            } else if (o.camo > 0.4f) {
+                hint("camo", "Camouflaged! The trawl passed over a hidden octopus, for now.")
             }
         }
     }
@@ -804,7 +850,7 @@ class Game(val prefs: Prefs) {
 
     private fun pokeHull(b: Boat, dt: Float) {
         diver.facing = if (b.x >= diver.x) 1f else -1f
-        b.holeProgress += dt
+        b.holeProgress += dt * Shop.harpoon(prefs.harpoon).mult
         if (b.holeProgress < HOLE_TIME) return
         b.holeProgress = 0f
         val off = clamp((diver.x - b.x) * b.dir, -150f, 150f)
@@ -909,6 +955,76 @@ class Game(val prefs: Prefs) {
                 lb.floatTime += dt
             }
             if (lb.floatTime > 3f) liftBags.removeAt(j) else j++
+        }
+    }
+
+    // ------------------------------------------------------------------ plastic bags
+
+    private fun spawnBag(x: Float) {
+        val top = SURFACE_Y + 40f
+        val bottom = world.seabedY(x) - 60f
+        bags.add(PlasticBag(x, top + rng.nextFloat() * max(10f, bottom - top), rng))
+    }
+
+    private fun updateBags(dt: Float) {
+        nextBagIn -= dt
+        if (nextBagIn <= 0f) {
+            nextBagIn = 5f + rng.nextFloat() * 4f
+            if (bags.count { !it.collected } < MAX_BAGS) spawnBag(60f + rng.nextFloat() * (world.width - 120f))
+        }
+        val d = diver
+        val hx = d.x + d.facing * 25f
+        for (b in bags) {
+            if (b.collected) {
+                b.pickTime += dt
+                b.x = lerp(b.x, d.x, min(1f, dt * 10f))
+                b.y = lerp(b.y, d.y, min(1f, dt * 10f))
+                continue
+            }
+            b.x += (b.vx + sin(time * 0.4f + b.phase) * 10f) * dt
+            b.y += sin(time * 0.9f + b.phase) * 9f * dt
+            if (b.x < 40f || b.x > world.width - 40f) b.vx = -b.vx
+            b.y = clamp(b.y, SURFACE_Y + 30f, world.seabedY(b.x) - 40f)
+            if (!d.surfacing && dist(hx, d.y, b.x, b.y) < BAG_REACH) {
+                b.collected = true
+                bagsThisLevel++
+                prefs.bags++
+                prefs.lifetimeBags++
+                bagPulse = 0.4f
+                hint("bag", "Plastic bag collected! Sea turtles can mistake floating bags for jellyfish. Spend bags in the shop.")
+                if (prefs.lifetimeBags % MILESTONE == 0) {
+                    toast("${prefs.lifetimeBags} bags! Open 'Real-world cleanup' from the menu to email your result.")
+                }
+            }
+        }
+        bags.removeAll { it.collected && it.pickTime > 0.25f }
+    }
+
+    // ------------------------------------------------------------------ shop
+
+    /** Buys the item if needed and affordable, then equips it. Returns a message for the player. */
+    fun buyOrEquip(cat: ShopCategory, id: String): String {
+        val price = Shop.price(cat, id)
+        if (!prefs.owns(cat, id)) {
+            if (prefs.bags < price) return "You need ${price - prefs.bags} more plastic bags for that."
+            prefs.bags -= price
+            prefs.addOwned(cat, id)
+            prefs.equip(cat, id)
+            prefs.save()
+            return "Bought and equipped!"
+        }
+        prefs.equip(cat, id)
+        prefs.save()
+        return "Equipped."
+    }
+
+    val milestonesEarned: Int get() = prefs.lifetimeBags / MILESTONE
+    val canClaimMilestone: Boolean get() = milestonesEarned > prefs.claimedMilestones
+
+    fun markMilestoneClaimed() {
+        if (canClaimMilestone) {
+            prefs.claimedMilestones++
+            prefs.save()
         }
     }
 

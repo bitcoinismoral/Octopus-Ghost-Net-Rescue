@@ -10,7 +10,9 @@
 
 <p>When a boat lowers its trawl, swim up under it and poke holes in the hull until it heads back to port, before it hauls octopuses aboard and dumps another net. Watch your air and return to the surface to breathe.</p>
 
-<p>Every rescue shows a short octopus fact or ghost-gear fact, drawn from published research. The source list is included with the source code.</p>
+<p>Collect the plastic bags drifting through the reef and spend them on new wetsuits, net cutters and harpoons. Every 1,000 bags you collect can be emailed to the developer, who has pledged to collect a real bag of trash from a beach for each one. The game only opens your own email app; it never sends anything itself.</p>
+
+<p>Every rescue shows a short fact about octopus biology, about octopus minds and why they matter for their own sake, or about ghost fishing gear, drawn from published research. The source list is included with the source code.</p>
 
 <p>Features:</p>
 <ul>

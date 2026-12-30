@@ -31,6 +31,22 @@ Specific findings:
 | "Octopuses" as the plural | Merriam-Webster and Oxford English Dictionary usage notes on *octopus* |
 | Giant Pacific octopus size | Hanlon & Messenger (2018); Monterey Bay Aquarium and NOAA species profiles |
 
+## Octopus minds facts
+
+| Fact | Source |
+| --- | --- |
+| Octopus intelligence evolved separately from ours; last common ancestor >500 million years ago; "the closest we will come to meeting an intelligent alien"; aquarium octopuses squirting water at lights and people | Godfrey-Smith, P. (2016). *Other Minds: The Octopus, the Sea, and the Deep Origins of Consciousness.* Farrar, Straus and Giroux |
+| Octopuses avoid a place linked to pain and prefer a place linked to pain relief | Crook, R. J. (2021). Behavioral and neurophysiological evidence suggests affective pain experience in octopus. *iScience* 24(3), 102229. doi:10.1016/j.isci.2021.102229 |
+| New York Declaration on Animal Consciousness (2024): "realistic possibility" of conscious experience in cephalopods; irresponsible to ignore it | *The New York Declaration on Animal Consciousness* (19 April 2024), New York University. Coverage: Quanta Magazine, https://www.quantamagazine.org/insects-and-other-animals-have-consciousness-experts-declare-20240419/ |
+| UK government review found strong evidence of cephalopod sentience | Birch, J. et al. (2021). *Review of the Evidence of Sentience in Cephalopod Molluscs and Decapod Crustaceans.* LSE Consulting, for the UK Department for Environment, Food & Rural Affairs |
+| Beings that can feel pain and pleasure matter for their own sake | A widely held position in moral philosophy, e.g. Singer, P. (1975). *Animal Liberation*; Birch, J. (2024). *The Edge of Sentience.* Oxford University Press. (Presented in the game as an argument, not a scientific finding.) |
+| Individual personalities | Mather, J. A. & Anderson, R. C. (1993). Personalities of octopuses (*Octopus rubescens*). *Journal of Comparative Psychology* 107(3), 336–340 |
+| Learning shapes, patterns and individual people | Hanlon & Messenger (2018); Anderson et al. (2010), above |
+| Curiosity about non-food objects | Mather & Anderson (1999), above |
+| EU protection of cephalopods in research | Directive 2010/63/EU of the European Parliament and of the Council on the protection of animals used for scientific purposes |
+| Octopus farming bans | Washington House Bill 1153 (signed 13 March 2024); California Assembly Bill 3162, the OCTO Act (signed September 2024) |
+| Neurons spread through the arms | Hochner (2012), above |
+
 ## Ghost gear facts
 
 | Fact | Source |
@@ -46,6 +62,12 @@ Specific findings:
 | Volunteer divers remove ghost nets with lift bags | Ghost Diving. https://ghostdiving.org |
 | Recycling nets into nylon products | e.g. Aquafil ECONYL® regenerated nylon and Bureo NetPlus® programs |
 | Gear marking guidelines | FAO (2019). *Voluntary Guidelines on the Marking of Fishing Gear.* Rome. |
+
+## Other in-game messages
+
+| Message | Source |
+| --- | --- |
+| Sea turtles can mistake floating plastic bags for jellyfish | Schuyler, Q. et al. (2014). Global analysis of anthropogenic debris ingestion by sea turtles. *Conservation Biology* 28(1), 129–139. doi:10.1111/cobi.12126 |
 
 ## In-game behavior notes
 

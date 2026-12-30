@@ -9,12 +9,26 @@ octopuses, and camouflages itself when a fishing boat arrives. If a trawl net do
 ink and jet away. When a boat comes, swim up under it and poke holes in the hull until it gives up and
 heads back to port, before it hauls octopuses aboard and dumps another net.
 
-Every rescue shows a short octopus fact or ghost-gear fact at the bottom of the screen. Sources for all
-facts are in [FACTS.md](FACTS.md).
+Every rescue shows a short fact at the bottom of the screen: about octopus biology, about octopus minds
+(their intelligence, their capacity to feel, and why they matter for their own sake), or about ghost gear.
+Sources for all facts are in [FACTS.md](FACTS.md).
+
+## Plastic bags, the shop, and real-world cleanups
+
+Plastic bags drift through every reef. Swim into them to collect them, then spend them in the shop on
+new wetsuits, net cutters and hull-poking harpoons (better tools work faster).
+
+Every **1,000 bags** a player collects (lifetime total; spending doesn't count against it) unlocks a
+**Real-world cleanup** email. The game opens the player's own email app with a pre-filled message and a
+claim code addressed to Bitcoinismoral@protonmail.com, and for each one the developer has pledged to
+collect a real bag of trash from a beach. The app itself never sends anything and has no internet
+permission; nothing leaves the device unless the player presses send in their mail app.
 
 ## Features
 
-- Level-based reefs that grow bigger, with more nets and more frequent boats
+- Level-based reefs that grow bigger, with more nets and more frequent, more aggressive boats
+- Collect plastic bags and spend them on suits, cutters and harpoons
+- Real-world cleanup pledge for every 1,000 bags collected
 - Octopus helpers with behavior grounded in real octopus biology
 - Floating joystick + action button, plus keyboard and game controller support
 - No ads, no tracking, no analytics, **no internet permission**
@@ -27,6 +41,7 @@ facts are in [FACTS.md](FACTS.md).
 | --- | --- | --- |
 | Swim | Drag on the left half of the screen | Arrow keys / WASD / D-pad |
 | Cut net / poke hull | Hold on the right half of the screen | Space / Enter / A |
+| Collect plastic bags | Swim into them | |
 | Pause | Pause button (top right) or Back | Esc / Start / P |
 
 ## Building
@@ -62,7 +77,8 @@ app/src/main/java/io/github/bitcoinismoral/octopusrescue/
   Renderer.kt       All drawing, HUD and fact banner
   Entities.kt       Data classes for diver, nets, octopuses, boats, particles
   World.kt          Seabed, rocks, kelp and coral
-  Facts.kt          Octopus and ghost-gear facts (sources in FACTS.md)
+  Facts.kt          Octopus, octopus-mind and ghost-gear facts (sources in FACTS.md)
+  Shop.kt           Suits, cutters and harpoons
   Prefs.kt          Saved progress (on device only)
 ```
 
