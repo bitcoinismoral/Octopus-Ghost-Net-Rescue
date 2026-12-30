@@ -1,0 +1,21 @@
+<p>Dive in as a volunteer diver clearing <b>ghost nets</b> (lost and abandoned fishing gear) from a reef, and free the octopuses trapped inside.</p>
+
+<p>Every octopus you rescue becomes a helper that acts like a real octopus:</p>
+<ul>
+<li>It picks nets apart with its dexterous arms.</li>
+<li>It explores the reef and finds other trapped octopuses.</li>
+<li>When a fishing boat comes, it senses the engine and camouflages itself against rocks and sand.</li>
+<li>If a trawl catches it anyway, it may squirt ink and jet away.</li>
+</ul>
+
+<p>When a boat lowers its trawl, swim up under it and poke holes in the hull until it heads back to port, before it hauls octopuses aboard and dumps another net. Watch your air and return to the surface to breathe.</p>
+
+<p>Every rescue shows a short octopus fact or ghost-gear fact, drawn from published research. The source list is included with the source code.</p>
+
+<p>Features:</p>
+<ul>
+<li>Reefs that grow bigger and busier as you go</li>
+<li>Touch controls plus keyboard and game controller support</li>
+<li>No ads, no tracking, no internet permission</li>
+<li>No third-party libraries</li>
+</ul>
