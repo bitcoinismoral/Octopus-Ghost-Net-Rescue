@@ -2,6 +2,8 @@ package io.github.bitcoinismoral.octopusrescue
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -21,7 +23,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         game = Game(Prefs(getSharedPreferences("octopus_rescue", Context.MODE_PRIVATE)))
-        view = GameView(this, game, { finish() }, ::sendEmail)
+        view = GameView(this, game, { finish() }, ::sendEmail, ::copyText, ::openUri)
         setContentView(view)
         view.requestFocus()
         hideSystemUi()
@@ -46,6 +48,18 @@ class MainActivity : Activity() {
         } catch (e: ActivityNotFoundException) {
             false
         }
+    }
+
+    private fun copyText(label: String, text: String) {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText(label, text))
+    }
+
+    private fun openUri(uri: String): Boolean = try {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)))
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
     }
 
     override fun onDestroy() {

@@ -20,4 +20,5 @@
 <li>Touch controls plus keyboard and game controller support</li>
 <li>No ads, no tracking, no internet permission</li>
 <li>No third-party libraries</li>
+<li>Optional donations (Bitcoin, Lightning, Monero) to support the developer's real-world beach cleanups</li>
 </ul>

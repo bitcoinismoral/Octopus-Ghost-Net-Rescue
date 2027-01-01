@@ -19,7 +19,11 @@ class GameView(
     private val game: Game,
     private val onExit: () -> Unit,
     /** Opens the player's email app; returns false if there is none. */
-    private val onEmail: (to: String, subject: String, body: String) -> Boolean
+    private val onEmail: (to: String, subject: String, body: String) -> Boolean,
+    /** Copies text to the clipboard. */
+    private val onCopy: (label: String, text: String) -> Unit,
+    /** Opens a payment URI (bitcoin:, lightning:, monero:) in a wallet app; returns false if none. */
+    private val onOpenUri: (uri: String) -> Boolean
 ) : View(context) {
     private val renderer = Renderer()
     private val controls = Controls()
@@ -103,6 +107,10 @@ class GameView(
                 renderer.drawTitleBackdrop(canvas, game, w, h)
                 drawCleanup(canvas, w, h, u)
             }
+            Screen.SUPPORT -> {
+                renderer.drawTitleBackdrop(canvas, game, w, h)
+                drawSupport(canvas, w, h, u)
+            }
         }
         for (b in buttons) if (b.label.isNotEmpty()) renderer.drawButton(canvas, b, u)
         if (game.screen != Screen.PLAYING) renderer.drawToast(canvas, game, w, h)
@@ -143,6 +151,7 @@ class GameView(
         items.add(Triple("Shop (${p.bags} bags)", false) { openInfo(Screen.SHOP) })
         items.add(Triple("Real-world cleanup", false) { openInfo(Screen.CLEANUP) })
         items.add(Triple("How to play", false) { openInfo(Screen.HOWTO) })
+        items.add(Triple("Support the cleanup", false) { openInfo(Screen.SUPPORT) })
         items.add(Triple("About", false) { openInfo(Screen.ABOUT) })
         if (p.level > 1) items.add(Triple("Start over", false) { game.newGame() })
         gridButtons(w, 40f * u, u, items)
@@ -376,6 +385,39 @@ class GameView(
         buttons.add(UiButton("Back", RectF(w / 2f - backW / 2f, r.bottom - 13f * u, w / 2f + backW / 2f, r.bottom - 3f * u), false) { closeInfo() })
     }
 
+    // ------------------------------------------------------------------ donations
+
+    private fun drawSupport(c: Canvas, w: Int, h: Int, u: Float) {
+        val panelW = min(w - 8f * u, 160f * u)
+        val r = RectF(w / 2f - panelW / 2f, 4f * u, w / 2f + panelW / 2f, h - 4f * u)
+        renderer.drawPanel(c, r, u)
+        renderer.drawText(c, "Support the cleanup", w / 2f, r.top + 9f * u, 6f * u, 0xFFFFD2B0.toInt(), Paint.Align.CENTER, false)
+        var y = renderer.drawParagraph(c, SUPPORT_TEXT, r.left + 5f * u, r.top + 11f * u, panelW - 10f * u, 3.1f * u, Renderer.WHITE, Paint.Align.LEFT)
+        y += 3f * u
+        val rowH = 14f * u
+        for (d in DONATIONS) {
+            val shown = if (d.address.length > 44) d.address.take(16) + "..." + d.address.takeLast(16) else d.address
+            renderer.drawText(c, d.label, r.left + 5f * u, y + 4f * u, 3.6f * u, 0xFFFFB37A.toInt(), Paint.Align.LEFT, false)
+            renderer.drawText(c, shown, r.left + 5f * u, y + 9f * u, 2.9f * u, 0xFFDDEEFF.toInt(), Paint.Align.LEFT, false)
+            val bh = 8f * u
+            val walletW = 24f * u
+            val copyW = 17f * u
+            val by = y + (rowH - bh) / 2f - 1f * u
+            val wx = r.right - 5f * u - walletW
+            val cx = wx - 2f * u - copyW
+            buttons.add(UiButton("Copy", RectF(cx, by, cx + copyW, by + bh), false) {
+                onCopy(d.label, d.address)
+                game.toast("${d.label} address copied.")
+            })
+            buttons.add(UiButton("Wallet", RectF(wx, by, wx + walletW, by + bh), true) {
+                if (!onOpenUri(d.uri)) game.toast("No ${d.label} wallet app found. Use Copy instead.")
+            })
+            y += rowH
+        }
+        val backW = 34f * u
+        buttons.add(UiButton("Back", RectF(w / 2f - backW / 2f, r.bottom - 12f * u, w / 2f + backW / 2f, r.bottom - 3f * u), false) { closeInfo() })
+    }
+
     // ------------------------------------------------------------------ input
 
     @SuppressLint("ClickableViewAccessibility")
@@ -548,7 +590,7 @@ class GameView(
                 resetControls()
             }
             Screen.PAUSED -> game.resume()
-            Screen.HOWTO, Screen.ABOUT, Screen.SHOP, Screen.CLEANUP -> closeInfo()
+            Screen.HOWTO, Screen.ABOUT, Screen.SHOP, Screen.CLEANUP, Screen.SUPPORT -> closeInfo()
             Screen.LEVEL_DONE -> game.toTitle()
             Screen.TITLE -> {
                 onExit()
@@ -560,6 +602,28 @@ class GameView(
 
     private companion object {
         const val CLEANUP_EMAIL = "Bitcoinismoral@protonmail.com"
+
+        class Donation(val label: String, val address: String, val uri: String)
+
+        val DONATIONS = listOf(
+            Donation(
+                "Bitcoin", "bc1qdgl9ujs8cktj2k63af4msqtsmfkfev8hkqnhkp",
+                "bitcoin:bc1qdgl9ujs8cktj2k63af4msqtsmfkfev8hkqnhkp"
+            ),
+            Donation(
+                "Lightning", "exquisiteabundance648229@getalby.com",
+                "lightning:exquisiteabundance648229@getalby.com"
+            ),
+            Donation(
+                "Monero",
+                "8Bggp4fSrRACnoDeX4kAZKNb281geid56NXJr1j5pL9udD1C8X79SyGBKQyoBQUBc98qpEJnczzF4F3jLuRb16wFMR5ZnNj",
+                "monero:8Bggp4fSrRACnoDeX4kAZKNb281geid56NXJr1j5pL9udD1C8X79SyGBKQyoBQUBc98qpEJnczzF4F3jLuRb16wFMR5ZnNj"
+            )
+        )
+
+        const val SUPPORT_TEXT = "This game is free, with no ads and no tracking. If you'd like to help, donations support the " +
+            "developer's time making it and the gas money for trips to the beach to pick up real trash. Completely optional: " +
+            "the whole game stays free either way."
 
         val PLEDGE = """
             Every 1,000 plastic bags you collect in the game (lifetime total; spending bags in the shop doesn't count against you), you can email your result to the developer. For each one, the developer has personally pledged to go to a beach and collect one real bag of trash.
@@ -581,6 +645,7 @@ class GameView(
             Octopus Ghost Net Rescue is a free and open-source game (GPL-3.0-or-later). It has no ads, no tracking and no internet access.
             Every year, an estimated 2% of all fishing gear is lost at sea. These "ghost nets" keep trapping animals for decades. The facts in this game come from published research; sources are listed in FACTS.md in the source code.
             In real life, removing ghost nets takes training and teamwork. If you find lost fishing gear, report it to local authorities or a ghost gear removal group rather than cutting it yourself. And please never damage real boats: in reality, better gear, gear marking and recovery programs keep nets out of the sea.
+            Want to help? "Support the cleanup" on the main menu has Bitcoin, Lightning and Monero donation addresses.
             Source code: github.com/bitcoinismoral/Octopus-Ghost-Net-Rescue
         """.trimIndent()
     }

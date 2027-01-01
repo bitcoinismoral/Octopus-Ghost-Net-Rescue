@@ -24,11 +24,25 @@ claim code addressed to Bitcoinismoral@protonmail.com, and for each one the deve
 collect a real bag of trash from a beach. The app itself never sends anything and has no internet
 permission; nothing leaves the device unless the player presses send in their mail app.
 
+## Donate
+
+The game is free and always will be. If you'd like to support the developer's time and the gas money for
+trips to pick up real trash from beaches, donations are welcome (and completely optional):
+
+| Network | Address |
+| --- | --- |
+| Bitcoin | `bc1qdgl9ujs8cktj2k63af4msqtsmfkfev8hkqnhkp` |
+| Lightning | `exquisiteabundance648229@getalby.com` |
+| Monero | `8Bggp4fSrRACnoDeX4kAZKNb281geid56NXJr1j5pL9udD1C8X79SyGBKQyoBQUBc98qpEJnczzF4F3jLuRb16wFMR5ZnNj` |
+
+The same addresses are in the app under **Support the cleanup**, with Copy and Open-in-wallet buttons.
+
 ## Features
 
 - Level-based reefs that grow bigger, with more nets and more frequent, more aggressive boats
 - Collect plastic bags and spend them on suits, cutters and harpoons
 - Real-world cleanup pledge for every 1,000 bags collected
+- Optional Bitcoin, Lightning and Monero donations (in-app, no permissions needed)
 - Octopus helpers with behavior grounded in real octopus biology
 - Floating joystick + action button, plus keyboard and game controller support
 - No ads, no tracking, no analytics, **no internet permission**

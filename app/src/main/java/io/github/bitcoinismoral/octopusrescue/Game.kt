@@ -9,7 +9,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-enum class Screen { TITLE, HOWTO, ABOUT, SHOP, CLEANUP, PLAYING, PAUSED, LEVEL_DONE }
+enum class Screen { TITLE, HOWTO, ABOUT, SHOP, CLEANUP, SUPPORT, PLAYING, PAUSED, LEVEL_DONE }
 
 /**
  * All game rules and simulation. Has no Android drawing code: [Renderer] draws it and

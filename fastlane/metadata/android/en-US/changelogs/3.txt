@@ -1,0 +1,1 @@
+New "Support the cleanup" screen with optional Bitcoin, Lightning and Monero donation addresses, to help fund the developer's time and trips to pick up real beach trash.
