@@ -1,0 +1,1 @@
+Releases are now signed with the developer's own release key, so you can install and update them from GitHub releases, Obtainium and other app stores.

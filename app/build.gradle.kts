@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.bitcoinismoral.octopusrescue"
         minSdk = 24
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.2.1"
     }
 
     // A fixed, public debug key so test builds from any machine (including CI) can update each other.
@@ -24,6 +24,17 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // The private release key is supplied only by CI for tagged releases (see .github/workflows/build.yml).
+        // Without it (for example on F-Droid's build server) the release APK is left unsigned.
+        val releaseKeystore = System.getenv("RELEASE_KEYSTORE_PATH")
+        if (!releaseKeystore.isNullOrEmpty()) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -31,6 +42,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
 

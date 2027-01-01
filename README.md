@@ -37,6 +37,15 @@ trips to pick up real trash from beaches, donations are welcome (and completely 
 
 The same addresses are in the app under **Support the cleanup**, with Copy and Open-in-wallet buttons.
 
+## Install
+
+- **Obtainium** (auto-updates from GitHub releases):
+  [Add to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/bitcoinismoral/Octopus-Ghost-Net-Rescue),
+  or in Obtainium tap *Add App* and paste `https://github.com/bitcoinismoral/Octopus-Ghost-Net-Rescue`.
+- **GitHub releases:** download the latest `OctopusGhostNetRescue-v*.apk` from the
+  [Releases page](https://github.com/bitcoinismoral/Octopus-Ghost-Net-Rescue/releases).
+- **F-Droid:** submitted, pending review.
+
 ## Features
 
 - Level-based reefs that grow bigger, with more nets and more frequent, more aggressive boats
@@ -67,8 +76,9 @@ Requirements: JDK 17 and the Android SDK (platform 35).
 ./gradlew assembleRelease    # unsigned release APK
 ```
 
-Every push to `main` is built by GitHub Actions; the APKs are attached to the workflow run, and tagged
-versions (`v*`) are published as GitHub releases.
+Every push to `main` is built by GitHub Actions. Tagged versions (`v*`) are signed with the developer's
+private release key (kept in GitHub Actions secrets) and published as GitHub releases. The committed
+`app/debug.keystore` is a public test key for development builds only.
 
 ## F-Droid
 
