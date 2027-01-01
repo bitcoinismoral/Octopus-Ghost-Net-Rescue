@@ -106,9 +106,13 @@ improvements and art.
 Removing ghost nets takes training. If you find lost fishing gear, report it to local authorities or a
 ghost-gear removal group. And please never damage real boats; the hull-poking is just a game mechanic.
 
+## Credits
+
+Created by **bitcoinismoral**, developed together with **Claude** (Anthropic). See [AUTHORS.md](AUTHORS.md).
+
 ## License
 
-Copyright (C) 2026 the Octopus Ghost Net Rescue contributors.
+Copyright (C) 2026 bitcoinismoral and the Octopus Ghost Net Rescue contributors.
 
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU General
 Public License as published by the Free Software Foundation, either version 3 of the License, or (at your
