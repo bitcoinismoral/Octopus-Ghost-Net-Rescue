@@ -42,6 +42,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk "OctopusGhostNetRescue-${GITHUB_REF_NAME}-debug.apk"
-          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes \
-            "OctopusGhostNetRescue-${GITHUB_REF_NAME}-debug.apk" \
-            app/build/outputs/apk/release/app-release-unsigned.apk
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "OctopusGhostNetRescue-${GITHUB_REF_NAME}-release-unsigned.apk"
+          files=("OctopusGhostNetRescue-${GITHUB_REF_NAME}-debug.apk" "OctopusGhostNetRescue-${GITHUB_REF_NAME}-release-unsigned.apk")
+          # The release may already exist if it was created on GitHub first; then just attach the APKs.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes "${files[@]}"
+          fi
