@@ -44,7 +44,8 @@ The same addresses are in the app under **Support the cleanup**, with Copy and O
   or in Obtainium tap *Add App* and paste `https://github.com/bitcoinismoral/Octopus-Ghost-Net-Rescue`.
 - **GitHub releases:** download the latest `OctopusGhostNetRescue-v*.apk` from the
   [Releases page](https://github.com/bitcoinismoral/Octopus-Ghost-Net-Rescue/releases).
-- **F-Droid:** submitted, pending review.
+- **Zapstore:** search for *Octopus Ghost Net Rescue* in the [Zapstore](https://zapstore.dev) app.
+- **F-Droid:** submitted; F-Droid requires 6 months of public development first, so it will be resubmitted in mid-2027.
 
 ## Features
 

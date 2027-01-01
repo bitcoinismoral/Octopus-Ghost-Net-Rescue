@@ -1,0 +1,24 @@
+# Zapstore listing. See https://zapstore.dev/docs/publish
+repository: https://github.com/bitcoinismoral/Octopus-Ghost-Net-Rescue
+name: Octopus Ghost Net Rescue
+summary: Clear ghost nets, free octopuses, and learn about ocean pollution
+license: GPL-3.0-or-later
+website: https://github.com/bitcoinismoral/Octopus-Ghost-Net-Rescue
+tags:
+  - game
+  - education
+  - ocean
+  - octopus
+  - environment
+  - offline
+metadata_sources:
+  - fastlane
+  - github
+icon: fastlane/metadata/android/en-US/images/icon.png
+images:
+  - fastlane/metadata/android/en-US/images/phoneScreenshots/1.png
+  - fastlane/metadata/android/en-US/images/phoneScreenshots/2.png
+  - fastlane/metadata/android/en-US/images/phoneScreenshots/3.png
+  - fastlane/metadata/android/en-US/images/phoneScreenshots/4.png
+  - fastlane/metadata/android/en-US/images/phoneScreenshots/5.png
+release_notes: CHANGELOG.md
