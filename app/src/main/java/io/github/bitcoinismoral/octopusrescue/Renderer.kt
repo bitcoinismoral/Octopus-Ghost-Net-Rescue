@@ -201,7 +201,41 @@ class Renderer {
         c.drawLine(-s * 0.3f + g * s * 0.5f, -s * 1.05f, -s * 0.2f + g * s * 0.5f, -s * 0.9f, stroke)
     }
 
-    private fun drawGear(c: Canvas, gear: Gear, s: Float, bagsIn: Int, t: Float, alpha: Int, working: Boolean = false, plated: Boolean = false) {
+    /** Twin propulsion jets strapped to the sides of a warrior's mantle, with flames when thrusting. */
+    private fun drawJets(c: Canvas, s: Float, t: Float, alpha: Int, thrust: Float) {
+        for (side in intArrayOf(-1, 1)) {
+            val x = side * s * 0.62f
+            // Flame out of the nozzle (toward the arms, since octopuses jet mantle-first)
+            val flick = 0.75f + 0.25f * sin(t * 40f + side)
+            val len = s * (0.25f + 0.9f * thrust) * flick
+            path.reset()
+            path.moveTo(x - s * 0.12f, -s * 0.28f)
+            path.lineTo(x, -s * 0.28f + len)
+            path.lineTo(x + s * 0.12f, -s * 0.28f)
+            path.close()
+            fill.color = withAlpha(0xFFFF7A1A.toInt(), (alpha * (0.5f + 0.5f * thrust)).toInt())
+            c.drawPath(path, fill)
+            path.reset()
+            path.moveTo(x - s * 0.06f, -s * 0.28f)
+            path.lineTo(x, -s * 0.28f + len * 0.6f)
+            path.lineTo(x + s * 0.06f, -s * 0.28f)
+            path.close()
+            fill.color = withAlpha(0xFFFFE27A.toInt(), alpha)
+            c.drawPath(path, fill)
+            // Canister
+            rect.set(x - s * 0.15f, -s * 1.0f, x + s * 0.15f, -s * 0.3f)
+            fill.color = withAlpha(0xFFB0413E.toInt(), alpha)
+            c.drawRoundRect(rect, s * 0.12f, s * 0.12f, fill)
+            fill.color = withAlpha(0xFF4E6070.toInt(), alpha)
+            rect.set(x - s * 0.12f, -s * 0.36f, x + s * 0.12f, -s * 0.26f)
+            c.drawRect(rect, fill)
+            fill.color = withAlpha(0xFFFFFFFF.toInt(), alpha / 2)
+            c.drawCircle(x - s * 0.05f, -s * 0.82f, s * 0.04f, fill)
+        }
+    }
+
+    private fun drawGear(c: Canvas, gear: Gear, s: Float, bagsIn: Int, t: Float, alpha: Int, working: Boolean = false, plated: Boolean = false, jets: Boolean = false, thrust: Float = 0f) {
+        if (jets) drawJets(c, s, t, alpha, thrust)
         if (plated && gear != Gear.ARMOR) drawArmorPlates(c, s, t, alpha)
         when (gear) {
             Gear.SATCHEL -> {
@@ -258,12 +292,13 @@ class Renderer {
     }
 
     /** An octopus for the shop preview, optionally wearing gear. */
-    fun drawOctopusPreview(c: Canvas, x: Float, y: Float, size: Float, gear: Gear, t: Float, plated: Boolean = false) {
+    fun drawOctopusPreview(c: Canvas, x: Float, y: Float, size: Float, gear: Gear, t: Float, plated: Boolean = false, jets: Boolean = false) {
         val o = previewOcto
         o.x = x
         o.y = y
         o.gear = gear
         o.plated = plated
+        o.jets = jets
         o.satchelBags = 3
         o.facing = 1f
         o.jetting = 0f
@@ -809,7 +844,7 @@ class Renderer {
                 c.drawCircle(cos(pa) * s * 0.47f, -s * 0.55f + sin(pa) * s * 0.58f, s * 0.07f * o.camo, fill)
             }
         }
-        drawGear(c, o.gear, s, o.satchelBags, t, alpha, o.working, o.plated)
+        drawGear(c, o.gear, s, o.satchelBags, t, alpha, o.working, o.plated, o.jets, clamp(max(o.jetting / 0.55f, (abs(o.vx) + abs(o.vy)) / 400f), 0f, 1f))
         c.restore()
 
         // Eyes: positions rotate with the body, but the slit pupils stay level with the horizon.

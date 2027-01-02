@@ -51,7 +51,8 @@ object Shop {
         Upgrade("armor", "Octopus Armor", 1500, "1 in 5 freed octopuses become armored spear warriors that attack boats and hunt sharks."),
         Upgrade("scissors", "Scissor Octopuses", 2100, "1 in 7 freed octopuses hold scissors in every arm and cut nets twice as fast."),
         Upgrade("satchelarmor", "Satchel Armor", 2100, "Satchel octopuses wear armor, so trawls and lasers can't stop them collecting bags.", "satchel"),
-        Upgrade("scissorarmor", "Scissor Armor", 2100, "Scissor octopuses wear armor, so trawls and lasers can't stop them cutting nets.", "scissors")
+        Upgrade("scissorarmor", "Scissor Armor", 2100, "Scissor octopuses wear armor, so trawls and lasers can't stop them cutting nets.", "scissors"),
+        Upgrade("jets", "Warrior Jets", 2100, "Warrior octopuses strap on propulsion jets and swim twice as fast to reach boats and sharks.", "armor")
     )
 
     fun upgrade(id: String): Upgrade = upgrades.firstOrNull { it.id == id } ?: upgrades[0]

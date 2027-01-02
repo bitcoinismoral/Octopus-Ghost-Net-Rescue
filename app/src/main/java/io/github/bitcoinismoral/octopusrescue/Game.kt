@@ -535,6 +535,7 @@ class Game(val prefs: Prefs) {
             hint("scissors", "This octopus has scissors in every arm! It cuts nets twice as fast as other octopuses.")
         } else if (prefs.hasUpgrade("armor") && gearCount % 5 == 3) {
             o.gear = Gear.ARMOR
+            o.jets = prefs.hasUpgrade("jets")
             hint("armor", "A warrior octopus! Armored and armed with a spear, it attacks boats and hunts sharks.")
         } else if (prefs.hasUpgrade("satchel") && gearCount % 3 == 1) {
             o.gear = Gear.SATCHEL
@@ -745,25 +746,28 @@ class Game(val prefs: Prefs) {
     }
 
     private fun moveOctopus(o: Octopus, dt: Float) {
+        // Warrior jets double an octopus's swimming speed.
+        val boost = if (o.jets) 2f else 1f
         val dx = o.tx - o.x
         val dy = o.ty - o.y
         val d = max(0.001f, sqrt(dx * dx + dy * dy))
         if (d > 200f || (o.task == OctoTask.HIDE && d > 60f)) {
             // Jet propulsion: a strong squirt from the siphon, then a glide.
             if (o.jetCooldown <= 0f) {
-                val sp = if (o.task == OctoTask.HIDE) 330f else 260f
+                val sp = (if (o.task == OctoTask.HIDE) 330f else 260f) * boost
                 o.vx = dx / d * sp
                 o.vy = dy / d * sp
                 o.jetCooldown = 0.9f + rng.nextFloat() * 0.4f
                 o.jetting = 0.55f
                 if (rng.nextFloat() < 0.5f) spawnBubble(o.x, o.y, 2.5f)
+                if (o.jets) for (i in 0 until 5) spawnBubble(o.x - o.vx * 0.04f * i, o.y - o.vy * 0.04f * i, 2f + rng.nextFloat() * 3f)
             }
             val damp = exp(-1.8f * dt)
             o.vx *= damp
             o.vy *= damp
         } else {
             // Crawling / gentle swimming.
-            val sp = 75f * min(1f, d / 40f)
+            val sp = 75f * boost * min(1f, d / 40f)
             val k = min(1f, dt * 3f)
             o.vx = lerp(o.vx, dx / d * sp, k)
             o.vy = lerp(o.vy, dy / d * sp, k)

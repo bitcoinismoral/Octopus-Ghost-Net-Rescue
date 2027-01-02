@@ -296,7 +296,7 @@ class GameView(
         }
         if (shopTab == ShopCategory.UPGRADE) {
             renderer.drawOctopusPreview(c, px - previewW * 0.26f, py - 12f * u, 8.5f * u, Gear.SATCHEL, t)
-            renderer.drawOctopusPreview(c, px + previewW * 0.2f, py - 8f * u, 8.5f * u, Gear.ARMOR, t)
+            renderer.drawOctopusPreview(c, px + previewW * 0.2f, py - 8f * u, 8.5f * u, Gear.ARMOR, t, jets = p.hasUpgrade("jets"))
             renderer.drawOctopusPreview(c, px - previewW * 0.08f, py + 10f * u, 8.5f * u, Gear.SCISSORS, t)
         } else {
             renderer.drawDiverPreview(c, px, py, previewW / 175f, p.suit, p.cutter, p.harpoon, pose, t)
@@ -339,12 +339,12 @@ class GameView(
             val iconY = cy + cardH * 0.36f
             if (upgrades) {
                 val gear = when (item.id) {
-                    "armor" -> Gear.ARMOR
+                    "armor", "jets" -> Gear.ARMOR
                     "scissors", "scissorarmor" -> Gear.SCISSORS
                     else -> Gear.SATCHEL
                 }
                 val plated = item.id.endsWith("armor") && item.id != "armor"
-                renderer.drawOctopusPreview(c, cx + cardH * 0.55f, cy + cardH * 0.55f, cardH * 0.24f, gear, t, plated)
+                renderer.drawOctopusPreview(c, cx + cardH * 0.55f, cy + cardH * 0.55f, cardH * 0.24f, gear, t, plated, item.id == "jets")
                 renderer.drawParagraph(
                     c, Shop.upgrade(item.id).blurb, cx + cardH * 1.15f, cy + 4.6f * u, cardW - cardH * 1.15f - 3f * u,
                     2.4f * u, 0xFFDDEEFF.toInt(), Paint.Align.LEFT
@@ -701,7 +701,7 @@ class GameView(
             Boats: fishing boats lower trawl nets and dump old nets overboard. Swim up under the hull and poke holes until it gives up and heads back to port. Stop it before the trawl goes down, or before it catches anyone, for bonus bags. If it does catch octopuses, poking it makes the crew let go, but those octopuses are too shaken to help for a while.
             Be quick: clear the reef fast for a fast-clear bonus (shown at the top). Only a limited number of new bags drift in, so there's no point lingering. Each reef also has a time limit: if it runs out, a giant squid rises from the deep and eats you (and any boat). You can retry the reef.
             Sharks: from Reef 7, sharks with lasers on their heads circle you and slowly close in. They only fire when something gets close, so hold the action button near one to stab it with your harpoon. Two jabs and it swims away for good. Camouflaged octopuses are hard for sharks to spot.
-            Upgrades (shop): Octopus Satchels let 1 in 3 octopuses you free collect plastic bags for you. Octopus Armor turns 1 in 5 freed octopuses into spear-carrying warriors: they attack boats, hunt sharks, and lasers bounce off. Scissor Octopuses give 1 in 7 freed octopuses scissors in every arm, so they cut nets twice as fast as other octopuses. Satchel Armor and Scissor Armor protect those octopuses from trawls and lasers, so they keep working instead of hiding.
+            Upgrades (shop): Octopus Satchels let 1 in 3 octopuses you free collect plastic bags for you. Octopus Armor turns 1 in 5 freed octopuses into spear-carrying warriors: they attack boats, hunt sharks, and lasers bounce off. Scissor Octopuses give 1 in 7 freed octopuses scissors in every arm, so they cut nets twice as fast as other octopuses. Satchel Armor and Scissor Armor protect those octopuses from trawls and lasers, so they keep working instead of hiding. Warrior Jets make warriors swim twice as fast.
             Air: your air runs down underwater. Swim to the surface to breathe.
             Plastic bags: swim into floating bags to collect them. Spend them in the shop on new suits, cutters and harpoons. Every 1,000 bags you collect can turn into a real beach cleanup (see Real-world cleanup).
             Keyboard and controllers work too: arrows or WASD to swim, Space or A to act.
