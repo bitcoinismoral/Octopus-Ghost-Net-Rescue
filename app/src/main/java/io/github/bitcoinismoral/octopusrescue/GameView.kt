@@ -333,18 +333,21 @@ class GameView(
             val rect = RectF(cx, cy, cx + cardW, cy + cardH)
             val owned = p.owns(shopTab, item.id)
             val equipped = if (upgrades) owned else p.equipped(shopTab) == item.id
-            renderer.drawCard(c, rect, u, equipped, owned || p.bags >= item.price)
+            val req = if (upgrades) Shop.upgrade(item.id).requires else null
+            val locked = !owned && req != null && !p.hasUpgrade(req)
+            renderer.drawCard(c, rect, u, equipped, owned || (!locked && p.bags >= item.price))
             val iconY = cy + cardH * 0.36f
             if (upgrades) {
                 val gear = when (item.id) {
                     "armor" -> Gear.ARMOR
-                    "scissors" -> Gear.SCISSORS
+                    "scissors", "scissorarmor" -> Gear.SCISSORS
                     else -> Gear.SATCHEL
                 }
-                renderer.drawOctopusPreview(c, cx + cardH * 0.55f, cy + cardH * 0.55f, cardH * 0.24f, gear, t)
+                val plated = item.id.endsWith("armor") && item.id != "armor"
+                renderer.drawOctopusPreview(c, cx + cardH * 0.55f, cy + cardH * 0.55f, cardH * 0.24f, gear, t, plated)
                 renderer.drawParagraph(
-                    c, Shop.upgrade(item.id).blurb, cx + cardH * 1.15f, cy + 1f * u, cardW - cardH * 1.15f - 3f * u,
-                    2.6f * u, 0xFFDDEEFF.toInt(), Paint.Align.LEFT
+                    c, Shop.upgrade(item.id).blurb, cx + cardH * 1.15f, cy + 4.6f * u, cardW - cardH * 1.15f - 3f * u,
+                    2.4f * u, 0xFFDDEEFF.toInt(), Paint.Align.LEFT
                 )
             } else if (shopTab == ShopCategory.SUIT) {
                 renderer.drawDiverPreview(c, cx + cardW * 0.55f, iconY, min(cardW * 0.6f / 160f, cardH * 0.4f / 60f), item.id, p.cutter, p.harpoon, 0, t)
@@ -352,9 +355,11 @@ class GameView(
                 renderer.drawToolIcon(c, shopTab, item.id, cx + cardW / 2f, iconY, min(cardW * 0.5f, cardH * 1.1f), t)
             }
             val nameX = if (upgrades) cx + cardH * 1.15f else cx + 2f * u
-            renderer.drawText(c, item.name, nameX, cy + cardH - 2.2f * u, 2.8f * u, Renderer.WHITE, Paint.Align.LEFT, false)
+            val labelY = if (upgrades) cy + 3.9f * u else cy + cardH - 2.2f * u
+            renderer.drawText(c, item.name, nameX, labelY, 2.8f * u, Renderer.WHITE, Paint.Align.LEFT, false)
             val status = when {
                 upgrades && owned -> "Active"
+                locked -> "Needs ${Shop.upgrade(req ?: "").name}"
                 equipped -> "Equipped"
                 owned -> "Owned"
                 else -> "${item.price}"
@@ -362,13 +367,14 @@ class GameView(
             val statusColor = when {
                 equipped -> 0xFFFFB37A.toInt()
                 owned -> 0xFFBFE6F5.toInt()
+                locked -> 0xFFB0B8C0.toInt()
                 p.bags >= item.price -> 0xFF8FE3A8.toInt()
                 else -> 0xFFB0B8C0.toInt()
             }
-            renderer.drawText(c, status, cx + cardW - 2f * u, cy + cardH - 2.2f * u, 2.8f * u, statusColor, Paint.Align.RIGHT, false)
-            if (!owned) {
+            renderer.drawText(c, status, cx + cardW - 2f * u, labelY, 2.8f * u, statusColor, Paint.Align.RIGHT, false)
+            if (!owned && !locked) {
                 renderer.drawBagShape(
-                    c, cx + cardW - 3.8f * u - renderer.measure(status, 2.8f * u), cy + cardH - 3.6f * u,
+                    c, cx + cardW - 3.8f * u - renderer.measure(status, 2.8f * u), labelY - 1.4f * u,
                     1.7f * u, 0xFFF2F2F2.toInt(), 0f, false
                 )
             }
@@ -695,7 +701,7 @@ class GameView(
             Boats: fishing boats lower trawl nets and dump old nets overboard. Swim up under the hull and poke holes until it gives up and heads back to port. Stop it before the trawl goes down, or before it catches anyone, for bonus bags. If it does catch octopuses, poking it makes the crew let go, but those octopuses are too shaken to help for a while.
             Be quick: clear the reef fast for a fast-clear bonus (shown at the top). Only a limited number of new bags drift in, so there's no point lingering. Each reef also has a time limit: if it runs out, a giant squid rises from the deep and eats you (and any boat). You can retry the reef.
             Sharks: from Reef 7, sharks with lasers on their heads circle you and slowly close in. They only fire when something gets close, so hold the action button near one to stab it with your harpoon. Two jabs and it swims away for good. Camouflaged octopuses are hard for sharks to spot.
-            Upgrades (shop): Octopus Satchels let 1 in 3 octopuses you free collect plastic bags for you. Octopus Armor turns 1 in 5 freed octopuses into spear-carrying warriors: they attack boats, hunt sharks, and lasers bounce off. Scissor Octopuses give 1 in 7 freed octopuses scissors in every arm, so they cut nets twice as fast as other octopuses.
+            Upgrades (shop): Octopus Satchels let 1 in 3 octopuses you free collect plastic bags for you. Octopus Armor turns 1 in 5 freed octopuses into spear-carrying warriors: they attack boats, hunt sharks, and lasers bounce off. Scissor Octopuses give 1 in 7 freed octopuses scissors in every arm, so they cut nets twice as fast as other octopuses. Satchel Armor and Scissor Armor protect those octopuses from trawls and lasers, so they keep working instead of hiding.
             Air: your air runs down underwater. Swim to the surface to breathe.
             Plastic bags: swim into floating bags to collect them. Spend them in the shop on new suits, cutters and harpoons. Every 1,000 bags you collect can turn into a real beach cleanup (see Real-world cleanup).
             Keyboard and controllers work too: arrows or WASD to swim, Space or A to act.

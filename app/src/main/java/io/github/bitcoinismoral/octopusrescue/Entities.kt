@@ -118,6 +118,9 @@ class Octopus(var x: Float, var y: Float, rng: Random) {
     var targetBag: PlasticBag? = null
     var hullOffset = 0f
     var targetBoat: Boat? = null
+    /** Armor plates on a scissor or satchel octopus (bought separately): it keeps working through boats and sharks. */
+    var plated = false
+    val armored: Boolean get() = gear == Gear.ARMOR || plated
     var targetShark: Shark? = null
     var bodyAngle = 0f
 

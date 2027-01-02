@@ -531,12 +531,14 @@ class Game(val prefs: Prefs) {
         gearCount++
         if (prefs.hasUpgrade("scissors") && gearCount % 7 == 5) {
             o.gear = Gear.SCISSORS
+            o.plated = prefs.hasUpgrade("scissorarmor")
             hint("scissors", "This octopus has scissors in every arm! It cuts nets twice as fast as other octopuses.")
         } else if (prefs.hasUpgrade("armor") && gearCount % 5 == 3) {
             o.gear = Gear.ARMOR
             hint("armor", "A warrior octopus! Armored and armed with a spear, it attacks boats and hunts sharks.")
         } else if (prefs.hasUpgrade("satchel") && gearCount % 3 == 1) {
             o.gear = Gear.SATCHEL
+            o.plated = prefs.hasUpgrade("satchelarmor")
             hint("satchel", "This octopus has a satchel! It will gather plastic bags for you.")
         }
     }
@@ -631,7 +633,8 @@ class Game(val prefs: Prefs) {
         }
         val fighting = o.task == OctoTask.FIGHT || o.task == OctoTask.HUNT
         // Octopuses camouflage when a boat or a shark is near, just as they hide from real predators.
-        val alert = !fighting && (boatAlert || o.shaken > 0f || (o.gear != Gear.ARMOR && sharkNear(o)))
+        // Armored octopuses have nothing to fear from trawls or lasers, so they keep working.
+        val alert = !fighting && !o.armored && (boatAlert || o.shaken > 0f || sharkNear(o))
         if (alert) {
             if (o.task != OctoTask.HIDE) {
                 o.task = OctoTask.HIDE
@@ -1040,7 +1043,7 @@ class Game(val prefs: Prefs) {
      */
     private fun checkCatch(tr: Trawl, dt: Float) {
         for (o in octopuses) {
-            if (o.state != OctoState.FREE || o.gear == Gear.ARMOR) continue
+            if (o.state != OctoState.FREE || o.armored) continue
             val inside = abs(o.x - tr.x) < TRAWL_HALF_W && o.y > tr.y - TRAWL_HALF_H && o.y < tr.y + TRAWL_HALF_H
             if (!inside) {
                 o.trawlExposure = 0f
@@ -1394,7 +1397,7 @@ class Game(val prefs: Prefs) {
                         s.victim = d
                     } else {
                         for (o in octopuses) {
-                            if (o.state != OctoState.FREE || o.gear == Gear.ARMOR) continue
+                            if (o.state != OctoState.FREE || o.armored) continue
                             if (o.camo > 0.6f) continue // well-camouflaged octopuses go unnoticed
                             if (dist(s.x, s.y, o.x, o.y) < 190f) {
                                 s.state = SharkState.CHARGE
@@ -1567,12 +1570,14 @@ class Game(val prefs: Prefs) {
     fun buyOrEquip(cat: ShopCategory, id: String): String {
         val price = Shop.price(cat, id)
         if (cat == ShopCategory.UPGRADE) {
-            if (prefs.owns(cat, id)) return "${Shop.upgrade(id).name} are already active."
+            if (prefs.owns(cat, id)) return "${Shop.upgrade(id).name} is already active."
+            val req = Shop.upgrade(id).requires
+            if (req != null && !prefs.hasUpgrade(req)) return "Get ${Shop.upgrade(req).name} first."
             if (prefs.bags < price) return "You need ${price - prefs.bags} more plastic bags for that."
             prefs.bags -= price
             prefs.addOwned(cat, id)
             prefs.save()
-            return "${Shop.upgrade(id).name} unlocked! They start with the next octopuses you free."
+            return "${Shop.upgrade(id).name} unlocked! It starts with the next octopuses you free."
         }
         if (!prefs.owns(cat, id)) {
             if (prefs.bags < price) return "You need ${price - prefs.bags} more plastic bags for that."

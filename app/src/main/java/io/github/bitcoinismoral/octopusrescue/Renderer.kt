@@ -172,7 +172,37 @@ class Renderer {
         c.restore()
     }
 
-    private fun drawGear(c: Canvas, gear: Gear, s: Float, bagsIn: Int, t: Float, alpha: Int, working: Boolean = false) {
+    /** Steel plates over the mantle, a crest, rivets and a moving glint. */
+    private fun drawArmorPlates(c: Canvas, s: Float, t: Float, alpha: Int) {
+        // Steel plates over the mantle, a crest, rivets and a moving glint.
+        val steel = withAlpha(0xFF8FA3B3.toInt(), alpha)
+        val dark = withAlpha(0xFF4E6070.toInt(), alpha)
+        for (k in 0..2) {
+            rect.set(-s * (0.5f - k * 0.04f), -s * (1.1f - k * 0.3f), s * (0.5f - k * 0.04f), -s * (0.82f - k * 0.3f))
+            fill.color = steel
+            c.drawRoundRect(rect, s * 0.12f, s * 0.12f, fill)
+            stroke.color = dark
+            stroke.strokeWidth = s * 0.03f
+            c.drawRoundRect(rect, s * 0.12f, s * 0.12f, stroke)
+            fill.color = withAlpha(0xFFE6EEF3.toInt(), alpha)
+            c.drawCircle(-s * 0.36f, rect.centerY(), s * 0.03f, fill)
+            c.drawCircle(s * 0.36f, rect.centerY(), s * 0.03f, fill)
+        }
+        path.reset()
+        path.moveTo(-s * 0.1f, -s * 1.12f)
+        path.lineTo(0f, -s * 1.38f)
+        path.lineTo(s * 0.1f, -s * 1.12f)
+        path.close()
+        fill.color = withAlpha(0xFFD9534F.toInt(), alpha)
+        c.drawPath(path, fill)
+        val g = (t * 0.7f) % 1f
+        stroke.color = withAlpha(0xFFFFFFFF.toInt(), (180 * (1f - g)).toInt())
+        stroke.strokeWidth = s * 0.05f
+        c.drawLine(-s * 0.3f + g * s * 0.5f, -s * 1.05f, -s * 0.2f + g * s * 0.5f, -s * 0.9f, stroke)
+    }
+
+    private fun drawGear(c: Canvas, gear: Gear, s: Float, bagsIn: Int, t: Float, alpha: Int, working: Boolean = false, plated: Boolean = false) {
+        if (plated && gear != Gear.ARMOR) drawArmorPlates(c, s, t, alpha)
         when (gear) {
             Gear.SATCHEL -> {
                 // Strap across the mantle and a glowing woven pouch on the side.
@@ -201,31 +231,7 @@ class Renderer {
                 }
             }
             Gear.ARMOR -> {
-                // Steel plates over the mantle, a crest, rivets and a moving glint.
-                val steel = withAlpha(0xFF8FA3B3.toInt(), alpha)
-                val dark = withAlpha(0xFF4E6070.toInt(), alpha)
-                for (k in 0..2) {
-                    rect.set(-s * (0.5f - k * 0.04f), -s * (1.1f - k * 0.3f), s * (0.5f - k * 0.04f), -s * (0.82f - k * 0.3f))
-                    fill.color = steel
-                    c.drawRoundRect(rect, s * 0.12f, s * 0.12f, fill)
-                    stroke.color = dark
-                    stroke.strokeWidth = s * 0.03f
-                    c.drawRoundRect(rect, s * 0.12f, s * 0.12f, stroke)
-                    fill.color = withAlpha(0xFFE6EEF3.toInt(), alpha)
-                    c.drawCircle(-s * 0.36f, rect.centerY(), s * 0.03f, fill)
-                    c.drawCircle(s * 0.36f, rect.centerY(), s * 0.03f, fill)
-                }
-                path.reset()
-                path.moveTo(-s * 0.1f, -s * 1.12f)
-                path.lineTo(0f, -s * 1.38f)
-                path.lineTo(s * 0.1f, -s * 1.12f)
-                path.close()
-                fill.color = withAlpha(0xFFD9534F.toInt(), alpha)
-                c.drawPath(path, fill)
-                val g = (t * 0.7f) % 1f
-                stroke.color = withAlpha(0xFFFFFFFF.toInt(), (180 * (1f - g)).toInt())
-                stroke.strokeWidth = s * 0.05f
-                c.drawLine(-s * 0.3f + g * s * 0.5f, -s * 1.05f, -s * 0.2f + g * s * 0.5f, -s * 0.9f, stroke)
+                drawArmorPlates(c, s, t, alpha)
                 // The spear, held in one arm; it thrusts forward while attacking.
                 val jab = if (working) sin(t * 16f) * s * 0.35f else 0f
                 c.save()
@@ -252,11 +258,12 @@ class Renderer {
     }
 
     /** An octopus for the shop preview, optionally wearing gear. */
-    fun drawOctopusPreview(c: Canvas, x: Float, y: Float, size: Float, gear: Gear, t: Float) {
+    fun drawOctopusPreview(c: Canvas, x: Float, y: Float, size: Float, gear: Gear, t: Float, plated: Boolean = false) {
         val o = previewOcto
         o.x = x
         o.y = y
         o.gear = gear
+        o.plated = plated
         o.satchelBags = 3
         o.facing = 1f
         o.jetting = 0f
@@ -802,7 +809,7 @@ class Renderer {
                 c.drawCircle(cos(pa) * s * 0.47f, -s * 0.55f + sin(pa) * s * 0.58f, s * 0.07f * o.camo, fill)
             }
         }
-        drawGear(c, o.gear, s, o.satchelBags, t, alpha, o.working)
+        drawGear(c, o.gear, s, o.satchelBags, t, alpha, o.working, o.plated)
         c.restore()
 
         // Eyes: positions rotate with the body, but the slit pupils stay level with the horizon.

@@ -8,7 +8,7 @@ enum class ShopCategory(val title: String, val prefix: String) {
 }
 
 /** A permanent upgrade for the octopuses you free. */
-class Upgrade(val id: String, val name: String, val price: Int, val blurb: String)
+class Upgrade(val id: String, val name: String, val price: Int, val blurb: String, val requires: String? = null)
 
 /** A wetsuit color scheme. [pattern]: 0 plain, 1 glowing dots, 2 octopus spots, 3 gold sparkle. */
 class Suit(
@@ -47,9 +47,11 @@ object Shop {
     )
 
     val upgrades = listOf(
-        Upgrade("satchel", "Octopus Satchels", 1000, "1 in 3 octopuses you free carry a satchel and collect plastic bags for you."),
-        Upgrade("armor", "Octopus Armor", 1500, "1 in 5 octopuses you free wear armor and carry a spear: they attack boats, hunt sharks, and lasers bounce off."),
-        Upgrade("scissors", "Scissor Octopuses", 2100, "1 in 7 octopuses you free hold scissors in every arm and cut nets twice as fast as other octopuses.")
+        Upgrade("satchel", "Octopus Satchels", 1000, "1 in 3 freed octopuses carry a satchel and collect plastic bags for you."),
+        Upgrade("armor", "Octopus Armor", 1500, "1 in 5 freed octopuses become armored spear warriors that attack boats and hunt sharks."),
+        Upgrade("scissors", "Scissor Octopuses", 2100, "1 in 7 freed octopuses hold scissors in every arm and cut nets twice as fast."),
+        Upgrade("satchelarmor", "Satchel Armor", 2100, "Satchel octopuses wear armor, so trawls and lasers can't stop them collecting bags.", "satchel"),
+        Upgrade("scissorarmor", "Scissor Armor", 2100, "Scissor octopuses wear armor, so trawls and lasers can't stop them cutting nets.", "scissors")
     )
 
     fun upgrade(id: String): Upgrade = upgrades.firstOrNull { it.id == id } ?: upgrades[0]

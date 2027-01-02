@@ -3,6 +3,14 @@
 All notable changes to Octopus Ghost Net Rescue are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.6.0] - 2027-01-02
+
+### Added
+- Satchel Armor and Scissor Armor upgrades (2,100 bags each, after the matching octopus upgrade): those octopuses wear armor, so trawls can't catch them and lasers bounce off, and they keep working instead of hiding.
+
+### Changed
+- Upgrade cards in the shop show the name and price on top with a shorter description, so all five fit.
+
 ## [1.5.1] - 2027-01-02
 
 ### Changed
