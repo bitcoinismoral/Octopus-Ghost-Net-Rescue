@@ -48,7 +48,8 @@ object Shop {
 
     val upgrades = listOf(
         Upgrade("satchel", "Octopus Satchels", 1000, "1 in 3 octopuses you free carry a satchel and collect plastic bags for you."),
-        Upgrade("armor", "Octopus Armor", 1500, "1 in 5 octopuses you free wear armor: they attack boats, and lasers bounce off.")
+        Upgrade("armor", "Octopus Armor", 1500, "1 in 5 octopuses you free wear armor and carry a spear: they attack boats, hunt sharks, and lasers bounce off."),
+        Upgrade("scissors", "Scissor Octopuses", 2100, "1 in 7 octopuses you free hold scissors in every arm and cut nets twice as fast as other octopuses.")
     )
 
     fun upgrade(id: String): Upgrade = upgrades.firstOrNull { it.id == id } ?: upgrades[0]

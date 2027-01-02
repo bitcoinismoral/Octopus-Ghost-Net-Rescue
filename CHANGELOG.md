@@ -3,6 +3,16 @@
 All notable changes to Octopus Ghost Net Rescue are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.0] - 2027-01-02
+
+### Added
+- Scissor Octopuses upgrade (2,100 bags): 1 in 7 freed octopuses hold scissors in every arm and cut nets twice as fast as other octopuses.
+- Raids from Reef 3: several fishing boats arrive at once (plus several laser sharks from Reef 7). Raids grow bigger and come faster the longer you stay on a reef, with a PANDEMONIUM banner.
+- Several boats can now fish the same reef at once; the off-screen arrow shows how many are coming, and sharks appear on the map.
+
+### Changed
+- Armored octopuses are now spear-carrying warriors: they spear boat hulls harder and hunt down laser sharks, driving them off for good.
+
 ## [1.4.0] - 2027-01-02
 
 ### Added

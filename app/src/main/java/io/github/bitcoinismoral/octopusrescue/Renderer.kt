@@ -126,11 +126,12 @@ class Renderer {
             drawBagShape(c, pb.x, pb.y, pb.size * k, pb.tint, sin(t * 1.6f + pb.phase), true)
         }
         for (sh in g.sharks) if (visible(sh.x, 200f)) drawShark(c, sh, t)
-        val b = g.boat
-        val tr = b?.trawl
-        if (b != null && tr != null) drawTrawl(c, b, tr, t)
+        for (b in g.boats) {
+            val tr = b.trawl
+            if (tr != null) drawTrawl(c, b, tr, t)
+        }
         drawSurface(c, t)
-        if (b != null && visible(b.x, 260f)) drawBoat(c, b)
+        for (b in g.boats) if (visible(b.x, 260f)) drawBoat(c, b)
         drawDiver(c, g)
         for (lb in g.liftBags) if (visible(lb.x, 80f)) drawLiftBag(c, lb, t)
         drawParticles(c, g)
@@ -150,7 +151,28 @@ class Renderer {
     // ================================================================== octopus gear, sharks, squid
 
     /** Satchel or armor, drawn in the octopus's own rotated frame (body centered at 0,0). */
-    private fun drawGear(c: Canvas, gear: Gear, s: Float, bagsIn: Int, t: Float, alpha: Int) {
+    /** Little scissors held at the tip of an octopus arm, snipping while it works. */
+    private fun drawTinyScissors(c: Canvas, x: Float, y: Float, ang: Float, s: Float, phase: Float) {
+        c.save()
+        c.translate(x, y)
+        c.rotate(deg(ang))
+        val l = s * 0.42f
+        val open = 0.15f + 0.2f * (0.5f + 0.5f * sin(phase))
+        for (side in intArrayOf(-1, 1)) {
+            c.save()
+            c.rotate(deg(open) * side)
+            stroke.color = 0xFFE3EAF0.toInt()
+            stroke.strokeWidth = s * 0.06f
+            c.drawLine(0f, 0f, l, 0f, stroke)
+            stroke.color = 0xFFFFB020.toInt()
+            stroke.strokeWidth = s * 0.045f
+            c.drawCircle(-l * 0.35f, 0f, l * 0.22f, stroke)
+            c.restore()
+        }
+        c.restore()
+    }
+
+    private fun drawGear(c: Canvas, gear: Gear, s: Float, bagsIn: Int, t: Float, alpha: Int, working: Boolean = false) {
         when (gear) {
             Gear.SATCHEL -> {
                 // Strap across the mantle and a glowing woven pouch on the side.
@@ -204,7 +226,27 @@ class Renderer {
                 stroke.color = withAlpha(0xFFFFFFFF.toInt(), (180 * (1f - g)).toInt())
                 stroke.strokeWidth = s * 0.05f
                 c.drawLine(-s * 0.3f + g * s * 0.5f, -s * 1.05f, -s * 0.2f + g * s * 0.5f, -s * 0.9f, stroke)
+                // The spear, held in one arm; it thrusts forward while attacking.
+                val jab = if (working) sin(t * 16f) * s * 0.35f else 0f
+                c.save()
+                c.translate(s * 0.35f + jab * 0.4f, s * 0.1f - jab)
+                c.rotate(-55f)
+                stroke.color = withAlpha(0xFF8B5A2B.toInt(), alpha)
+                stroke.strokeWidth = s * 0.09f
+                c.drawLine(-s * 0.9f, 0f, s * 1.5f, 0f, stroke)
+                stroke.color = withAlpha(0xFFD9534F.toInt(), alpha)
+                stroke.strokeWidth = s * 0.05f
+                c.drawLine(s * 1.05f, -s * 0.09f, s * 1.12f, s * 0.09f, stroke)
+                path.reset()
+                path.moveTo(s * 1.45f, -s * 0.14f)
+                path.lineTo(s * 1.95f, 0f)
+                path.lineTo(s * 1.45f, s * 0.14f)
+                path.close()
+                fill.color = withAlpha(0xFFDCE4EA.toInt(), alpha)
+                c.drawPath(path, fill)
+                c.restore()
             }
+            Gear.SCISSORS -> {}
             Gear.NONE -> {}
         }
     }
@@ -384,8 +426,7 @@ class Renderer {
             for (k in 0..4) c.drawCircle(ex + cos(k * 1.26f + t) * 14f, ey + sin(k * 1.26f + t) * 14f, 4f, fill)
         }
         tentacle(g.diver.x, g.diver.y, 0.6f)
-        val b = g.boat
-        if (b != null) tentacle(b.x, SURFACE_Y + 20f, 1.1f)
+        for ((i, b) in g.boats.withIndex()) if (i < 3) tentacle(b.x, SURFACE_Y + 20f, 1.1f + i * 0.25f)
         // Mantle (pointing down into the deep) and the huge eye
         path.reset()
         path.moveTo(cx - 95f, cy - 150f)
@@ -727,6 +768,10 @@ class Renderer {
                 px = nx
                 py = ny
             }
+            if (o.gear == Gear.SCISSORS) {
+                drawTinyScissors(c, px, py, ang, s, if (o.working) t * 18f + a else a.toFloat())
+                stroke.color = armColor
+            }
         }
 
         // Mantle and head
@@ -757,7 +802,7 @@ class Renderer {
                 c.drawCircle(cos(pa) * s * 0.47f, -s * 0.55f + sin(pa) * s * 0.58f, s * 0.07f * o.camo, fill)
             }
         }
-        drawGear(c, o.gear, s, o.satchelBags, t, alpha)
+        drawGear(c, o.gear, s, o.satchelBags, t, alpha, o.working)
         c.restore()
 
         // Eyes: positions rotate with the body, but the slit pupils stay level with the horizon.
@@ -1384,12 +1429,10 @@ class Renderer {
         c.drawRect(cx - 2.2f * u, cy - 2.6f * u, cx - 0.8f * u, cy + 2.6f * u, fill)
         c.drawRect(cx + 0.8f * u, cy - 2.6f * u, cx + 2.2f * u, cy + 2.6f * u, fill)
 
-        // Off-screen boat indicator
-        val b = g.boat
-        if (b != null && (b.state == BoatState.ARRIVING || b.state == BoatState.WAITING || b.state == BoatState.TRAWLING)) {
-            val sx = (b.x - camX) * scale
-            if (sx < 0f || sx > wf) {
-                val left = sx < 0f
+        // Off-screen boat indicators: one arrow per side, with a count when several boats are coming.
+        for (left in booleanArrayOf(true, false)) {
+            val count = g.boats.count { it.active && (if (left) (it.x - camX) * scale < 0f else (it.x - camX) * scale > wf) }
+            if (count > 0) {
                 val ax = if (left) 2.5f * u else wf - 2.5f * u
                 val ay = 16f * u
                 fill.color = if (sin(g.time * 8f) > 0f) 0xFFE5534B.toInt() else 0xFFFF8A80.toInt()
@@ -1402,12 +1445,21 @@ class Renderer {
                 text.textAlign = if (left) Paint.Align.LEFT else Paint.Align.RIGHT
                 text.textSize = 3f * u
                 text.color = 0xFFFFB4AE.toInt()
-                c.drawText("BOAT", ax + (if (left) 4.5f else -4.5f) * u, ay + 1.1f * u, text)
+                c.drawText(if (count > 1) "$count BOATS" else "BOAT", ax + (if (left) 4.5f else -4.5f) * u, ay + 1.1f * u, text)
                 text.color = WHITE
             }
         }
 
         drawToast(c, g, w, h)
+        if (g.raidBanner > 0f) {
+            val a = clamp(min(g.raidBanner, 3.5f - g.raidBanner) / 0.3f, 0f, 1f)
+            val pulse = 1f + 0.06f * sin(g.time * 14f)
+            text.textAlign = Paint.Align.CENTER
+            text.textSize = 7.5f * u * pulse
+            text.color = withAlpha(if (sin(g.time * 10f) > 0f) 0xFFFF5A3C.toInt() else 0xFFFFD34D.toInt(), (255 * a).toInt())
+            c.drawText(g.raidText, wf / 2f, 30f * u, text)
+            text.color = WHITE
+        }
         drawControls(c, g, w, h, ctl)
         drawFact(c, g, w, h)
         text.clearShadowLayer()
@@ -1456,12 +1508,16 @@ class Renderer {
                 else -> {}
             }
         }
-        val b = g.boat
-        if (b != null) {
+        for (b in g.boats) {
             fill.color = 0xFFE5534B.toInt()
             val bx = mapX(b.x)
             rect.set(bx - 1.2f * u, my + 0.3f * u, bx + 1.2f * u, mapY(SURFACE_Y) + 0.3f * u)
             c.drawRect(rect, fill)
+        }
+        for (sh in g.sharks) {
+            if (sh.state == SharkState.FLEE) continue
+            fill.color = 0xFFB23A8A.toInt()
+            c.drawCircle(mapX(sh.x), mapY(sh.y), 0.7f * u, fill)
         }
         fill.color = WHITE
         c.drawCircle(mapX(g.diver.x), mapY(g.diver.y), 0.75f * u, fill)

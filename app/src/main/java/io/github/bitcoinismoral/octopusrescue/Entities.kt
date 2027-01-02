@@ -79,10 +79,10 @@ class GhostNet(var cx: Float, var cy: Float, val w: Float, val h: Float, var onS
 
 enum class OctoState { TRAPPED, FREE, CAUGHT, LOST }
 
-enum class OctoTask { NONE, WORK, SCOUT, HIDE, COLLECT, FIGHT }
+enum class OctoTask { NONE, WORK, SCOUT, HIDE, COLLECT, FIGHT, HUNT }
 
 /** Shop upgrades some freed octopuses carry. */
-enum class Gear { NONE, SATCHEL, ARMOR }
+enum class Gear { NONE, SATCHEL, ARMOR, SCISSORS }
 
 class Octopus(var x: Float, var y: Float, rng: Random) {
     var state = OctoState.TRAPPED
@@ -117,6 +117,8 @@ class Octopus(var x: Float, var y: Float, rng: Random) {
     var satchelBags = 0
     var targetBag: PlasticBag? = null
     var hullOffset = 0f
+    var targetBoat: Boat? = null
+    var targetShark: Shark? = null
     var bodyAngle = 0f
 
     companion object {
@@ -148,6 +150,10 @@ class Boat(var x: Float, val dir: Float, var targetX: Float, val holesNeeded: In
     var sinkOffset = 0f
     var bob = 0f
     var trawl: Trawl? = null
+    var gone = false
+
+    /** True while the boat is fishing (or on its way to) and can be attacked. */
+    val active: Boolean get() = state == BoatState.ARRIVING || state == BoatState.WAITING || state == BoatState.TRAWLING
 
     fun sternX(): Float = x - dir * 160f
 

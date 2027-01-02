@@ -295,8 +295,9 @@ class GameView(
             ShopCategory.HARPOON -> 2
         }
         if (shopTab == ShopCategory.UPGRADE) {
-            renderer.drawOctopusPreview(c, px - previewW * 0.18f, py - 4f * u, 12f * u, Gear.SATCHEL, t)
-            renderer.drawOctopusPreview(c, px + previewW * 0.22f, py + 4f * u, 12f * u, Gear.ARMOR, t)
+            renderer.drawOctopusPreview(c, px - previewW * 0.26f, py - 12f * u, 8.5f * u, Gear.SATCHEL, t)
+            renderer.drawOctopusPreview(c, px + previewW * 0.2f, py - 8f * u, 8.5f * u, Gear.ARMOR, t)
+            renderer.drawOctopusPreview(c, px - previewW * 0.08f, py + 10f * u, 8.5f * u, Gear.SCISSORS, t)
         } else {
             renderer.drawDiverPreview(c, px, py, previewW / 175f, p.suit, p.cutter, p.harpoon, pose, t)
         }
@@ -335,8 +336,12 @@ class GameView(
             renderer.drawCard(c, rect, u, equipped, owned || p.bags >= item.price)
             val iconY = cy + cardH * 0.36f
             if (upgrades) {
-                val gear = if (item.id == "armor") Gear.ARMOR else Gear.SATCHEL
-                renderer.drawOctopusPreview(c, cx + cardH * 0.55f, cy + cardH * 0.62f, cardH * 0.32f, gear, t)
+                val gear = when (item.id) {
+                    "armor" -> Gear.ARMOR
+                    "scissors" -> Gear.SCISSORS
+                    else -> Gear.SATCHEL
+                }
+                renderer.drawOctopusPreview(c, cx + cardH * 0.55f, cy + cardH * 0.55f, cardH * 0.24f, gear, t)
                 renderer.drawParagraph(
                     c, Shop.upgrade(item.id).blurb, cx + cardH * 1.15f, cy + 1f * u, cardW - cardH * 1.15f - 3f * u,
                     2.6f * u, 0xFFDDEEFF.toInt(), Paint.Align.LEFT
@@ -686,10 +691,11 @@ class GameView(
             Act: hold anywhere on the right half. Near a net you cut it; under a boat you poke holes in its hull.
             Goal: remove every ghost net and free every trapped octopus to clear the reef. The map at the top shows nets (green) and trapped octopuses you've found (orange).
             Octopus helpers: freed octopuses pick nets apart with their dexterous arms, explore and find trapped octopuses, and camouflage themselves when a boat comes. If a trawl does catch one, it may squirt ink and jet away.
+            Raids: from Reef 3, every so often several boats arrive at once (and, from Reef 7, several sharks too). Raids get bigger and come faster the longer you stay on a reef.
             Boats: fishing boats lower trawl nets and dump old nets overboard. Swim up under the hull and poke holes until it gives up and heads back to port. Stop it before the trawl goes down, or before it catches anyone, for bonus bags. If it does catch octopuses, poking it makes the crew let go, but those octopuses are too shaken to help for a while.
             Be quick: clear the reef fast for a fast-clear bonus (shown at the top). Only a limited number of new bags drift in, so there's no point lingering. Each reef also has a time limit: if it runs out, a giant squid rises from the deep and eats you (and any boat). You can retry the reef.
             Sharks: from Reef 7, sharks with lasers on their heads circle you and slowly close in. They only fire when something gets close, so hold the action button near one to stab it with your harpoon. Two jabs and it swims away for good. Camouflaged octopuses are hard for sharks to spot.
-            Upgrades (shop): Octopus Satchels let 1 in 3 octopuses you free collect plastic bags for you. Octopus Armor gives 1 in 5 freed octopuses armor: they attack boats and lasers bounce off.
+            Upgrades (shop): Octopus Satchels let 1 in 3 octopuses you free collect plastic bags for you. Octopus Armor turns 1 in 5 freed octopuses into spear-carrying warriors: they attack boats, hunt sharks, and lasers bounce off. Scissor Octopuses give 1 in 7 freed octopuses scissors in every arm, so they cut nets twice as fast as other octopuses.
             Air: your air runs down underwater. Swim to the surface to breathe.
             Plastic bags: swim into floating bags to collect them. Spend them in the shop on new suits, cutters and harpoons. Every 1,000 bags you collect can turn into a real beach cleanup (see Real-world cleanup).
             Keyboard and controllers work too: arrows or WASD to swim, Space or A to act.
