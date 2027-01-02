@@ -31,6 +31,12 @@ class Game(val prefs: Prefs) {
         const val BAG_REACH = 58f
         const val MAX_BAGS = 26
         const val MILESTONE = 1000
+        const val EARLY_REPEL_BONUS = 10
+        const val SHAKEN_TIME = 15f
+        const val BOAT_MSG = "boat"
+
+        /** Seconds a reef should take; every 5 s under it is worth 1 bonus bag. */
+        fun parTimeFor(nets: Int): Float = 75f + 30f * nets
     }
 
     var screen = Screen.TITLE
@@ -77,6 +83,19 @@ class Game(val prefs: Prefs) {
         private set
     var bagsThisLevel = 0
         private set
+    var bonusBagsThisLevel = 0
+        private set
+    var timeBonusThisLevel = 0
+        private set
+
+    /** Seconds spent on this reef so far (not counting pauses or menus). */
+    var levelTime = 0f
+        private set
+    private var parTime = 0f
+    private var bagRespawnsLeft = 0
+
+    /** Bags the fast-clear bonus is worth if the reef were cleared right now. */
+    val timeBonusNow: Int get() = kotlin.math.ceil(max(0f, parTime - levelTime) / 5f).toInt()
 
     /** Brief HUD pulse when a bag is picked up. */
     var bagPulse = 0f
@@ -86,7 +105,8 @@ class Game(val prefs: Prefs) {
         private set
     var toastTime = 0f
         private set
-    private val toastQueue = ArrayList<String>()
+    private val toastQueue = ArrayList<Pair<String, String?>>()
+    private var toastKey: String? = null
     var fact: Fact? = null
         private set
     var factTime = 0f
@@ -155,6 +175,10 @@ class Game(val prefs: Prefs) {
         netsThisLevel = 0
         boatsRepelled = 0
         bagsThisLevel = 0
+        bonusBagsThisLevel = 0
+        timeBonusThisLevel = 0
+        levelTime = 0f
+        bagRespawnsLeft = 6 + n
         holesNeeded = min(7, 3 + n / 2)
         boatInterval = max(18f, 40f - 3f * n)
         nextBoatIn = if (n == 1) 26f else 16f
@@ -206,6 +230,7 @@ class Game(val prefs: Prefs) {
             net.trapped.add(o)
             octopuses.add(o)
         }
+        parTime = parTimeFor(netCount)
         val bagCount = min(40, 10 + 3 * n)
         for (i in 0 until bagCount) spawnBag(250f + rng.nextFloat() * (width - 350f))
         screen = Screen.PLAYING
@@ -225,6 +250,7 @@ class Game(val prefs: Prefs) {
             return
         }
         if (screen != Screen.PLAYING) return
+        levelTime += dt
         updateDiver(dt)
         updateNets(dt)
         updateBags(dt)
@@ -238,22 +264,37 @@ class Game(val prefs: Prefs) {
     private fun updateMessages(dt: Float) {
         if (toastTime > 0f) toastTime -= dt
         if (toastTime <= 0f && toastQueue.isNotEmpty()) {
-            toastText = toastQueue.removeAt(0)
+            val next = toastQueue.removeAt(0)
+            toastText = next.first
+            toastKey = next.second
             toastTime = TOAST_TIME
         }
         if (factTime > 0f) factTime -= dt
         if (bagPulse > 0f) bagPulse -= dt
     }
 
-    fun toast(msg: String) {
+    /**
+     * Shows a message. Messages with the same [key] describe the same changing thing (like a boat's
+     * hull damage): a newer one replaces an older one straight away instead of waiting in line.
+     */
+    fun toast(msg: String, key: String? = null) {
+        if (key != null) {
+            toastQueue.removeAll { it.second == key }
+            if (toastTime > 0f && toastKey == key) {
+                toastText = msg
+                toastTime = TOAST_TIME
+                return
+            }
+        }
         if (toastTime > 0f && toastText == msg) return
-        if (toastQueue.contains(msg)) return
+        if (toastQueue.any { it.first == msg }) return
         if (toastTime <= 0f) {
             toastText = msg
+            toastKey = key
             toastTime = TOAST_TIME
         } else {
             if (toastQueue.size >= 3) toastQueue.removeAt(0)
-            toastQueue.add(msg)
+            toastQueue.add(Pair(msg, key))
             // Shorten the current message so the queue keeps moving.
             if (toastTime > 1.6f) toastTime = 1.6f
         }
@@ -456,6 +497,7 @@ class Game(val prefs: Prefs) {
         val alert = boatAlert()
         for (o in octopuses) {
             o.inkCooldown -= dt
+            if (o.shaken > 0f) o.shaken -= dt
             o.jetCooldown -= dt
             o.jetting -= dt
             when (o.state) {
@@ -475,8 +517,10 @@ class Game(val prefs: Prefs) {
         octopuses.removeAll { it.state == OctoState.LOST }
     }
 
-    private fun updateFreeOctopus(o: Octopus, dt: Float, alert: Boolean) {
+    private fun updateFreeOctopus(o: Octopus, dt: Float, boatAlert: Boolean) {
         // Octopuses sense the boat's vibrations and hide; when it's gone they go back to work.
+        // One that was just released from a trawl stays hidden until it calms down.
+        val alert = boatAlert || o.shaken > 0f
         if (alert) {
             if (o.task != OctoTask.HIDE) {
                 o.task = OctoTask.HIDE
@@ -859,7 +903,7 @@ class Game(val prefs: Prefs) {
         if (b.holes.size >= b.holesNeeded) {
             repel(b)
         } else {
-            toast("Hole ${b.holes.size} of ${b.holesNeeded}! Keep going!")
+            toast("Hole ${b.holes.size} of ${b.holesNeeded}! Keep going!", BOAT_MSG)
         }
     }
 
@@ -868,12 +912,21 @@ class Game(val prefs: Prefs) {
         boatsRepelled++
         var released = 0
         val tr = b.trawl
+        // Reward stopping the boat early: before the trawl goes down, or before it catches anyone.
+        val bonus = when {
+            tr == null -> EARLY_REPEL_BONUS
+            tr.caught.isEmpty() -> EARLY_REPEL_BONUS / 2
+            else -> 0
+        }
         if (tr != null) {
             for (o in tr.caught) {
                 o.state = OctoState.FREE
                 o.trawl = null
                 o.task = OctoTask.NONE
+                o.settled = false
                 o.think = 1f
+                // A released octopus is stressed: it hides for a while before it will help again.
+                o.shaken = SHAKEN_TIME
                 o.vx = (rng.nextFloat() - 0.5f) * 200f
                 o.vy = 220f
                 o.jetting = 0.7f
@@ -883,11 +936,21 @@ class Game(val prefs: Prefs) {
             tr.caught.clear()
             tr.state = TrawlState.RAISING
         }
-        if (released > 0) {
-            showFact()
-            toast("The boat sprang leaks! The crew let go of the trawl's catch and are heading back to port.")
-        } else {
-            toast("The boat sprang leaks and is limping back to port!")
+        if (bonus > 0) {
+            prefs.bags += bonus
+            bonusBagsThisLevel += bonus
+            bagPulse = 0.4f
+        }
+        when {
+            released > 0 -> {
+                showFact()
+                toast(
+                    "The boat sprang leaks! The crew let go, but the octopuses they caught are too shaken to help for a while.",
+                    BOAT_MSG
+                )
+            }
+            tr == null -> toast("You stopped the boat before it could fish! +$bonus bags.", BOAT_MSG)
+            else -> toast("The boat sprang leaks before it caught anyone! +$bonus bags.", BOAT_MSG)
         }
     }
 
@@ -970,7 +1033,11 @@ class Game(val prefs: Prefs) {
         nextBagIn -= dt
         if (nextBagIn <= 0f) {
             nextBagIn = 5f + rng.nextFloat() * 4f
-            if (bags.count { !it.collected } < MAX_BAGS) spawnBag(60f + rng.nextFloat() * (world.width - 120f))
+            // A limited number of new bags drift in, so a reef can't be farmed forever.
+            if (bagRespawnsLeft > 0 && bags.count { !it.collected } < MAX_BAGS) {
+                bagRespawnsLeft--
+                spawnBag(60f + rng.nextFloat() * (world.width - 120f))
+            }
         }
         val d = diver
         val hx = d.x + d.facing * 25f
@@ -1040,6 +1107,8 @@ class Game(val prefs: Prefs) {
             if (completeTimer <= 0f) {
                 screen = Screen.LEVEL_DONE
                 clearInput()
+                timeBonusThisLevel = timeBonusNow
+                prefs.bags += timeBonusThisLevel
                 levelEndFact = facts.next()
                 prefs.level = max(prefs.level, level + 1)
                 prefs.save()

@@ -3,6 +3,18 @@
 All notable changes to Octopus Ghost Net Rescue are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.3.0] - 2027-01-02
+
+### Changed
+- The swim joystick stays anchored where you first touch it until you lift your finger.
+- Hull-damage messages ("Hole 3 of 6") replace each other instantly instead of queueing up.
+- Stopping a boat before it lowers its trawl, or before it catches anyone, earns bonus bags.
+- Octopuses released from a trawl are shaken and hide for a while before they help again.
+- Only a limited number of new plastic bags drift into each reef.
+
+### Added
+- Fast-clear bonus: clear a reef quickly to earn extra bags. The bonus counts down at the top of the screen.
+
 ## [1.2.1] - 2027-01-01
 
 ### Changed

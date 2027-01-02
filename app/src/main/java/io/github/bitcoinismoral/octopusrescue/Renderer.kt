@@ -978,7 +978,7 @@ class Renderer {
 
         text.textSize = 3f * u
         c.drawText(
-            "Reef ${g.level}   Nets ${g.netsRemaining}   Trapped ${g.trappedRemaining}   Helpers ${g.helperCount}",
+            "Reef ${g.level}   Nets ${g.netsRemaining}   Trapped ${g.trappedRemaining}   Helpers ${g.helperCount}   Fast-clear bonus ${g.timeBonusNow}",
             2.5f * u, 10.6f * u, text
         )
 

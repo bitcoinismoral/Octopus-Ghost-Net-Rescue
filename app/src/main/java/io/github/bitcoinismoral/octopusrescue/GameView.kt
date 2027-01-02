@@ -205,7 +205,9 @@ class GameView(
             "Octopuses freed: ${game.freedThisLevel}",
             "Octopuses lost to trawls: ${game.lostThisLevel}",
             "Boats driven off: ${game.boatsRepelled}",
-            "Plastic bags collected: ${game.bagsThisLevel}"
+            "Plastic bags collected: ${game.bagsThisLevel}",
+            "Fast-clear bonus: +${game.timeBonusThisLevel} bags" +
+                (if (game.bonusBagsThisLevel > 0) "   Boat bonus: +${game.bonusBagsThisLevel} bags" else "")
         )
         for (l in lines) {
             renderer.drawText(c, l, w / 2f, y, 3.8f * u, Renderer.WHITE, Paint.Align.CENTER, false)
@@ -500,11 +502,11 @@ class GameView(
         var dy = controls.knobY - controls.baseY
         val len = sqrt(dx * dx + dy * dy)
         if (len > r) {
-            // Floating joystick: the base follows the thumb.
-            controls.baseX = controls.knobX - dx / len * r
-            controls.baseY = controls.knobY - dy / len * r
+            // The base stays anchored where the thumb first touched; the knob just stops at the rim.
             dx = dx / len * r
             dy = dy / len * r
+            controls.knobX = controls.baseX + dx
+            controls.knobY = controls.baseY + dy
         }
         val mag = min(1f, len / r)
         if (mag < 0.12f) {
@@ -635,7 +637,8 @@ class GameView(
             Act: hold anywhere on the right half. Near a net you cut it; under a boat you poke holes in its hull.
             Goal: remove every ghost net and free every trapped octopus to clear the reef. The map at the top shows nets (green) and trapped octopuses you've found (orange).
             Octopus helpers: freed octopuses pick nets apart with their dexterous arms, explore and find trapped octopuses, and camouflage themselves when a boat comes. If a trawl does catch one, it may squirt ink and jet away.
-            Boats: fishing boats lower trawl nets and dump old nets overboard. Swim up under the hull and poke holes until it gives up and heads back to port. If you're quick, the crew lets go of any octopuses they caught.
+            Boats: fishing boats lower trawl nets and dump old nets overboard. Swim up under the hull and poke holes until it gives up and heads back to port. Stop it before the trawl goes down, or before it catches anyone, for bonus bags. If it does catch octopuses, poking it makes the crew let go, but those octopuses are too shaken to help for a while.
+            Be quick: clear the reef fast for a fast-clear bonus (shown at the top). Only a limited number of new bags drift in, so there's no point lingering.
             Air: your air runs down underwater. Swim to the surface to breathe.
             Plastic bags: swim into floating bags to collect them. Spend them in the shop on new suits, cutters and harpoons. Every 1,000 bags you collect can turn into a real beach cleanup (see Real-world cleanup).
             Keyboard and controllers work too: arrows or WASD to swim, Space or A to act.

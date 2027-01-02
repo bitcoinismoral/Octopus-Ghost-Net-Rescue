@@ -107,6 +107,9 @@ class Octopus(var x: Float, var y: Float, rng: Random) {
     var inkCooldown = 0f
     var lastTrawlChecked = -1
     var trawlExposure = 0f
+
+    /** Seconds left hiding after being released from a trawl (too stressed to help). */
+    var shaken = 0f
     var bodyAngle = 0f
 
     companion object {

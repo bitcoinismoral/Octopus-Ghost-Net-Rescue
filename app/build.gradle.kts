@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.bitcoinismoral.octopusrescue"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.2.1"
+        versionCode = 5
+        versionName = "1.3.0"
     }
 
     // A fixed, public debug key so test builds from any machine (including CI) can update each other.

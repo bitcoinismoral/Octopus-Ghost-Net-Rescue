@@ -1,0 +1,1 @@
+Joystick stays where you first touch it. Hull-damage messages now update instantly. Stopping a boat early earns bonus bags; octopuses released from a trawl hide for a while. New fast-clear bonus, and reefs no longer refill with bags forever.
