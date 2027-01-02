@@ -79,7 +79,10 @@ class GhostNet(var cx: Float, var cy: Float, val w: Float, val h: Float, var onS
 
 enum class OctoState { TRAPPED, FREE, CAUGHT, LOST }
 
-enum class OctoTask { NONE, WORK, SCOUT, HIDE }
+enum class OctoTask { NONE, WORK, SCOUT, HIDE, COLLECT, FIGHT }
+
+/** Shop upgrades some freed octopuses carry. */
+enum class Gear { NONE, SATCHEL, ARMOR }
 
 class Octopus(var x: Float, var y: Float, rng: Random) {
     var state = OctoState.TRAPPED
@@ -110,6 +113,10 @@ class Octopus(var x: Float, var y: Float, rng: Random) {
 
     /** Seconds left hiding after being released from a trawl (too stressed to help). */
     var shaken = 0f
+    var gear = Gear.NONE
+    var satchelBags = 0
+    var targetBag: PlasticBag? = null
+    var hullOffset = 0f
     var bodyAngle = 0f
 
     companion object {
@@ -149,7 +156,7 @@ class Boat(var x: Float, val dir: Float, var targetX: Float, val holesNeeded: In
     }
 }
 
-enum class PType { BUBBLE, INK, FIBER }
+enum class PType { BUBBLE, INK, FIBER, SPARK }
 
 class Particle(
     var x: Float, var y: Float, var vx: Float, var vy: Float,
@@ -169,4 +176,39 @@ class PlasticBag(var x: Float, var y: Float, rng: Random) {
     val tint = if (rng.nextFloat() < 0.25f) 0xFFBFD9FF.toInt() else 0xFFF2F2F2.toInt()
     var collected = false
     var pickTime = 0f
+
+    /** The octopus carrying this bag away, or null for the diver. */
+    var collector: Octopus? = null
+}
+
+enum class SharkState { STALK, CHARGE, RETREAT, FLEE }
+
+/**
+ * A shark wearing a laser on its head. It circles the diver, slowly closing in, and only strikes
+ * when something gets close. Two harpoon jabs send it away for good.
+ */
+class Shark(var x: Float, var y: Float, rng: Random) {
+    var vx = 0f
+    var vy = 0f
+    var facing = 1f
+    var state = SharkState.STALK
+    var stalkDist = 520f
+    var orbit = rng.nextFloat() * TAU
+    val orbitDir = if (rng.nextBoolean()) 1f else -1f
+    var charge = 0f
+    var cooldown = 3f
+    var timer = 0f
+    var tail = rng.nextFloat() * TAU
+    var victim: Any? = null
+    var beamTime = 0f
+    var beamX = 0f
+    var beamY = 0f
+    var hitProgress = 0f
+    var hits = 0
+    val hitsNeeded = 2
+    var flinch = 0f
+    var gone = false
+    val size = 1f + rng.nextFloat() * 0.2f
+
+    fun headX(): Float = x + facing * 95f * size
 }

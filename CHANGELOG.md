@@ -3,6 +3,17 @@
 All notable changes to Octopus Ghost Net Rescue are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.4.0] - 2027-01-02
+
+### Added
+- Upgrades shop tab: Octopus Satchels (1,000 bags) let 1 in 3 freed octopuses collect plastic bags for you; Octopus Armor (1,500 bags) gives 1 in 5 freed octopuses armor so they attack boats and shrug off lasers.
+- Laser sharks from Reef 7, growing slowly in number. They circle and close in, fire only when something gets close, and swim away for good after two harpoon jabs.
+- Time limit on every reef (twice the fast-clear target). Run out and a giant squid eats you and any boat; you keep your bags and can retry the reef.
+
+### Changed
+- Cutters and harpoons are drawn much bigger, with animations, glows and colored spark trails.
+- Harpoons now also stab sharks.
+
 ## [1.3.0] - 2027-01-02
 
 ### Changed

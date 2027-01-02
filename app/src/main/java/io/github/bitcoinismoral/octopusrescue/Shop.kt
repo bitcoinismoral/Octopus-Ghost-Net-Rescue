@@ -3,8 +3,12 @@ package io.github.bitcoinismoral.octopusrescue
 enum class ShopCategory(val title: String, val prefix: String) {
     SUIT("Suits", "suit"),
     CUTTER("Cutters", "cutter"),
-    HARPOON("Harpoons", "harpoon")
+    HARPOON("Harpoons", "harpoon"),
+    UPGRADE("Upgrades", "upgrade")
 }
+
+/** A permanent upgrade for the octopuses you free. */
+class Upgrade(val id: String, val name: String, val price: Int, val blurb: String)
 
 /** A wetsuit color scheme. [pattern]: 0 plain, 1 glowing dots, 2 octopus spots, 3 gold sparkle. */
 class Suit(
@@ -12,8 +16,8 @@ class Suit(
     val suit: Int, val suitDark: Int, val stripe: Int, val fin: Int, val tank: Int, val pattern: Int
 )
 
-/** A cutter (for nets) or harpoon (for hulls). [mult] speeds up cutting or poking. */
-class Tool(val id: String, val category: ShopCategory, val name: String, val price: Int, val mult: Float)
+/** A cutter (for nets) or harpoon (for hulls and sharks). [mult] speeds it up; [fx] colors its sparks. */
+class Tool(val id: String, val category: ShopCategory, val name: String, val price: Int, val mult: Float, val fx: Int)
 
 /** Everything you can buy with collected plastic bags. All items are made-up designs drawn in code. */
 object Shop {
@@ -28,19 +32,26 @@ object Shop {
     )
 
     val cutters = listOf(
-        Tool("knife", ShopCategory.CUTTER, "Dive Knife", 0, 1f),
-        Tool("shears", ShopCategory.CUTTER, "Net Shears", 60, 1.15f),
-        Tool("coral", ShopCategory.CUTTER, "Coral Blade", 150, 1.3f),
-        Tool("ink", ShopCategory.CUTTER, "Ink Saber", 350, 1.45f),
-        Tool("kraken", ShopCategory.CUTTER, "Kraken Cutter", 600, 1.6f)
+        Tool("knife", ShopCategory.CUTTER, "Dive Knife", 0, 1f, 0xFFE8F4FF.toInt()),
+        Tool("shears", ShopCategory.CUTTER, "Net Shears", 60, 1.15f, 0xFFFFA24C.toInt()),
+        Tool("coral", ShopCategory.CUTTER, "Coral Blade", 150, 1.3f, 0xFFFF7BAC.toInt()),
+        Tool("ink", ShopCategory.CUTTER, "Ink Saber", 350, 1.45f, 0xFFC77DFF.toInt()),
+        Tool("kraken", ShopCategory.CUTTER, "Kraken Cutter", 600, 1.6f, 0xFF4FF0D8.toInt())
     )
 
     val harpoons = listOf(
-        Tool("spike", ShopCategory.HARPOON, "Steel Spike", 0, 1f),
-        Tool("barbed", ShopCategory.HARPOON, "Barbed Harpoon", 100, 1.2f),
-        Tool("narwhal", ShopCategory.HARPOON, "Narwhal Lance", 250, 1.4f),
-        Tool("trident", ShopCategory.HARPOON, "Sea Trident", 450, 1.6f)
+        Tool("spike", ShopCategory.HARPOON, "Steel Spike", 0, 1f, 0xFFE8F4FF.toInt()),
+        Tool("barbed", ShopCategory.HARPOON, "Barbed Harpoon", 100, 1.2f, 0xFFFF6B5B.toInt()),
+        Tool("narwhal", ShopCategory.HARPOON, "Narwhal Lance", 250, 1.4f, 0xFFBFEFFF.toInt()),
+        Tool("trident", ShopCategory.HARPOON, "Sea Trident", 450, 1.6f, 0xFFFFD34D.toInt())
     )
+
+    val upgrades = listOf(
+        Upgrade("satchel", "Octopus Satchels", 1000, "1 in 3 octopuses you free carry a satchel and collect plastic bags for you."),
+        Upgrade("armor", "Octopus Armor", 1500, "1 in 5 octopuses you free wear armor: they attack boats, and lasers bounce off.")
+    )
+
+    fun upgrade(id: String): Upgrade = upgrades.firstOrNull { it.id == id } ?: upgrades[0]
 
     fun suit(id: String): Suit = suits.firstOrNull { it.id == id } ?: suits[0]
     fun cutter(id: String): Tool = cutters.firstOrNull { it.id == id } ?: cutters[0]
@@ -50,5 +61,6 @@ object Shop {
         ShopCategory.SUIT -> suit(id).price
         ShopCategory.CUTTER -> cutter(id).price
         ShopCategory.HARPOON -> harpoon(id).price
+        ShopCategory.UPGRADE -> upgrade(id).price
     }
 }

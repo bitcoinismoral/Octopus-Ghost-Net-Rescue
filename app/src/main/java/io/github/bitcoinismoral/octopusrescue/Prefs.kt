@@ -39,13 +39,17 @@ class Prefs(private val sp: SharedPreferences) {
         ShopCategory.SUIT -> suit
         ShopCategory.CUTTER -> cutter
         ShopCategory.HARPOON -> harpoon
+        ShopCategory.UPGRADE -> ""
     }
+
+    fun hasUpgrade(id: String): Boolean = owned.contains("${ShopCategory.UPGRADE.prefix}:$id")
 
     fun equip(cat: ShopCategory, id: String) {
         when (cat) {
             ShopCategory.SUIT -> suit = id
             ShopCategory.CUTTER -> cutter = id
             ShopCategory.HARPOON -> harpoon = id
+            ShopCategory.UPGRADE -> {}
         }
     }
 

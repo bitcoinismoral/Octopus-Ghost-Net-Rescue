@@ -62,6 +62,7 @@ class Renderer {
     private val demoRng = Random(3)
     private val demoOcto = Octopus(0f, 0f, demoRng).apply { state = OctoState.FREE }
     private val demoNet = GhostNet(0f, 0f, 240f, 170f, true, demoRng).apply { hp = maxHp * 0.85f }
+    private val previewOcto = Octopus(0f, 0f, Random(11)).apply { state = OctoState.FREE }
 
     companion object {
         const val WHITE = 0xFFFFFFFF.toInt()
@@ -124,6 +125,7 @@ class Renderer {
             val k = if (pb.collected) 1f - clamp(pb.pickTime / 0.25f, 0f, 1f) else 1f
             drawBagShape(c, pb.x, pb.y, pb.size * k, pb.tint, sin(t * 1.6f + pb.phase), true)
         }
+        for (sh in g.sharks) if (visible(sh.x, 200f)) drawShark(c, sh, t)
         val b = g.boat
         val tr = b?.trawl
         if (b != null && tr != null) drawTrawl(c, b, tr, t)
@@ -132,9 +134,275 @@ class Renderer {
         drawDiver(c, g)
         for (lb in g.liftBags) if (visible(lb.x, 80f)) drawLiftBag(c, lb, t)
         drawParticles(c, g)
+        for (sh in g.sharks) if (sh.beamTime > 0f) drawLaserBeam(c, sh)
+        if (g.squidTime >= 0f) drawSquid(c, g, t)
+        c.restore()
+        if (g.zapFlash > 0f) {
+            fill.color = withAlpha(0xFFFF2A2A.toInt(), (75 * g.zapFlash / 0.5f).toInt())
+            c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), fill)
+        }
+        if (g.squidTime >= 0f) {
+            fill.color = withAlpha(0xFF000000.toInt(), (230 * clamp((g.squidTime - 3f) / 1.5f, 0f, 1f)).toInt())
+            c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), fill)
+        }
+    }
+
+    // ================================================================== octopus gear, sharks, squid
+
+    /** Satchel or armor, drawn in the octopus's own rotated frame (body centered at 0,0). */
+    private fun drawGear(c: Canvas, gear: Gear, s: Float, bagsIn: Int, t: Float, alpha: Int) {
+        when (gear) {
+            Gear.SATCHEL -> {
+                // Strap across the mantle and a glowing woven pouch on the side.
+                stroke.color = withAlpha(0xFF6B4A2B.toInt(), alpha)
+                stroke.strokeWidth = s * 0.08f
+                c.drawLine(-s * 0.42f, -s * 0.85f, s * 0.4f, -s * 0.15f, stroke)
+                val px = s * 0.5f
+                val py = -s * 0.2f
+                fill.color = withAlpha(0xFF2EC4B6.toInt(), (60 + 40 * sin(t * 3f)).toInt())
+                c.drawCircle(px, py, s * 0.36f, fill)
+                rect.set(px - s * 0.26f, py - s * 0.2f, px + s * 0.26f, py + s * 0.28f)
+                fill.color = withAlpha(0xFF1B7F78.toInt(), alpha)
+                c.drawRoundRect(rect, s * 0.1f, s * 0.1f, fill)
+                stroke.color = withAlpha(0xFF7DF2E6.toInt(), alpha)
+                stroke.strokeWidth = s * 0.03f
+                for (k in 1..3) {
+                    val yy = rect.top + rect.height() * k / 4f
+                    c.drawLine(rect.left, yy, rect.right, yy, stroke)
+                }
+                c.drawLine(px, rect.top, px, rect.bottom, stroke)
+                // Bags peeking out of the top as it fills up
+                val shown = min(3, bagsIn)
+                for (k in 0 until shown) {
+                    fill.color = withAlpha(0xFFF2F2F2.toInt(), min(alpha, 220))
+                    c.drawCircle(px - s * 0.14f + k * s * 0.14f, rect.top - s * 0.04f, s * 0.08f, fill)
+                }
+            }
+            Gear.ARMOR -> {
+                // Steel plates over the mantle, a crest, rivets and a moving glint.
+                val steel = withAlpha(0xFF8FA3B3.toInt(), alpha)
+                val dark = withAlpha(0xFF4E6070.toInt(), alpha)
+                for (k in 0..2) {
+                    rect.set(-s * (0.5f - k * 0.04f), -s * (1.1f - k * 0.3f), s * (0.5f - k * 0.04f), -s * (0.82f - k * 0.3f))
+                    fill.color = steel
+                    c.drawRoundRect(rect, s * 0.12f, s * 0.12f, fill)
+                    stroke.color = dark
+                    stroke.strokeWidth = s * 0.03f
+                    c.drawRoundRect(rect, s * 0.12f, s * 0.12f, stroke)
+                    fill.color = withAlpha(0xFFE6EEF3.toInt(), alpha)
+                    c.drawCircle(-s * 0.36f, rect.centerY(), s * 0.03f, fill)
+                    c.drawCircle(s * 0.36f, rect.centerY(), s * 0.03f, fill)
+                }
+                path.reset()
+                path.moveTo(-s * 0.1f, -s * 1.12f)
+                path.lineTo(0f, -s * 1.38f)
+                path.lineTo(s * 0.1f, -s * 1.12f)
+                path.close()
+                fill.color = withAlpha(0xFFD9534F.toInt(), alpha)
+                c.drawPath(path, fill)
+                val g = (t * 0.7f) % 1f
+                stroke.color = withAlpha(0xFFFFFFFF.toInt(), (180 * (1f - g)).toInt())
+                stroke.strokeWidth = s * 0.05f
+                c.drawLine(-s * 0.3f + g * s * 0.5f, -s * 1.05f, -s * 0.2f + g * s * 0.5f, -s * 0.9f, stroke)
+            }
+            Gear.NONE -> {}
+        }
+    }
+
+    /** An octopus for the shop preview, optionally wearing gear. */
+    fun drawOctopusPreview(c: Canvas, x: Float, y: Float, size: Float, gear: Gear, t: Float) {
+        val o = previewOcto
+        o.x = x
+        o.y = y
+        o.gear = gear
+        o.satchelBags = 3
+        o.facing = 1f
+        o.jetting = 0f
+        o.vx = 0f
+        o.vy = 0f
+        c.save()
+        c.translate(x, y)
+        val sc = size / o.size
+        c.scale(sc, sc)
+        c.translate(-x, -y)
+        drawOctopus(c, o, t)
         c.restore()
     }
 
+    private fun drawShark(c: Canvas, sh: Shark, t: Float) {
+        val k = sh.size
+        c.save()
+        c.translate(sh.x, sh.y)
+        c.scale(sh.facing * k, k)
+        val tail = sin(sh.tail) * 0.35f
+        // Tail
+        c.save()
+        c.translate(-78f, 0f)
+        c.rotate(deg(tail))
+        path.reset()
+        path.moveTo(4f, -6f)
+        path.lineTo(-36f, -40f)
+        path.lineTo(-22f, 0f)
+        path.lineTo(-34f, 30f)
+        path.lineTo(4f, 6f)
+        path.close()
+        fill.color = 0xFF5F7482.toInt()
+        c.drawPath(path, fill)
+        c.restore()
+        // Body
+        path.reset()
+        path.moveTo(-82f, 0f)
+        path.quadTo(-30f, -34f, 40f, -26f)
+        path.quadTo(95f, -16f, 104f, 4f)
+        path.quadTo(80f, 22f, 30f, 24f)
+        path.quadTo(-30f, 22f, -82f, 0f)
+        path.close()
+        fill.color = 0xFF6C8494.toInt()
+        c.drawPath(path, fill)
+        // Pale belly
+        path.reset()
+        path.moveTo(-60f, 8f)
+        path.quadTo(0f, 26f, 70f, 14f)
+        path.quadTo(30f, 10f, -60f, 8f)
+        path.close()
+        fill.color = 0xFFDCE6EC.toInt()
+        c.drawPath(path, fill)
+        // Dorsal and pectoral fins
+        path.reset()
+        path.moveTo(-10f, -28f)
+        path.lineTo(10f, -66f)
+        path.lineTo(28f, -27f)
+        path.close()
+        fill.color = 0xFF5F7482.toInt()
+        c.drawPath(path, fill)
+        path.reset()
+        path.moveTo(20f, 14f)
+        path.lineTo(0f, 44f + tail * 10f)
+        path.lineTo(42f, 18f)
+        path.close()
+        c.drawPath(path, fill)
+        // Gills, eye, mouth
+        stroke.color = 0xFF4A5C68.toInt()
+        stroke.strokeWidth = 2f
+        for (g in 0..2) c.drawLine(52f + g * 7f, -8f, 48f + g * 7f, 10f, stroke)
+        fill.color = 0xFF111111.toInt()
+        c.drawCircle(80f, -6f, 4.5f, fill)
+        stroke.color = 0xFF2E3A42.toInt()
+        c.drawLine(78f, 12f, 98f, 8f, stroke)
+        // The laser: a metal housing strapped to its head, with a lens that glows as it charges.
+        stroke.color = 0xFF2B2B2B.toInt()
+        stroke.strokeWidth = 4f
+        c.drawLine(58f, -22f, 64f, 16f, stroke)
+        rect.set(58f, -38f, 96f, -22f)
+        fill.color = 0xFF3C4650.toInt()
+        c.drawRoundRect(rect, 4f, 4f, fill)
+        fill.color = 0xFF7A8894.toInt()
+        c.drawRect(62f, -36f, 90f, -33f, fill)
+        val charge = if (sh.state == SharkState.CHARGE) clamp(sh.charge, 0f, 1f) else 0.15f + 0.1f * sin(t * 4f)
+        fill.color = withAlpha(0xFFFF2020.toInt(), (60 + 160 * charge).toInt())
+        c.drawCircle(100f, -30f, 6f + 14f * charge, fill)
+        fill.color = lerpColor(0xFF7A1010.toInt(), 0xFFFFD0D0.toInt(), charge)
+        c.drawCircle(98f, -30f, 5.5f, fill)
+        if (sh.flinch > 0f) {
+            stroke.color = withAlpha(0xFFFFFFFF.toInt(), (200 * sh.flinch / 0.6f).toInt())
+            stroke.strokeWidth = 3f
+            c.drawLine(20f, -40f, 30f, -52f, stroke)
+            c.drawLine(36f, -38f, 48f, -50f, stroke)
+        }
+        c.restore()
+    }
+
+    private fun drawLaserBeam(c: Canvas, sh: Shark) {
+        val a = clamp(sh.beamTime / 0.35f, 0f, 1f)
+        val sx = sh.x + sh.facing * 100f * sh.size
+        val sy = sh.y - 30f * sh.size
+        for (i in 3 downTo 1) {
+            stroke.color = withAlpha(0xFFFF2A2A.toInt(), (70 * a * (4 - i)).toInt())
+            stroke.strokeWidth = 4f + i * 7f
+            c.drawLine(sx, sy, sh.beamX, sh.beamY, stroke)
+        }
+        stroke.color = withAlpha(0xFFFFE0E0.toInt(), (255 * a).toInt())
+        stroke.strokeWidth = 3.5f
+        c.drawLine(sx, sy, sh.beamX, sh.beamY, stroke)
+        fill.color = withAlpha(0xFFFF8080.toInt(), (200 * a).toInt())
+        c.drawCircle(sh.beamX, sh.beamY, 16f * a, fill)
+    }
+
+    /** The giant squid rising from the deep to grab the diver (and any boat). */
+    private fun drawSquid(c: Canvas, g: Game, t: Float) {
+        val st = g.squidTime
+        val rise = clamp(st / 1.5f, 0f, 1f)
+        val cx = g.squidX
+        val cy = lerp(WORLD_H + 420f, WORLD_H - 60f, rise)
+        // Darkening water around it
+        fill.color = withAlpha(0xFF020812.toInt(), (150 * rise).toInt())
+        c.drawRect(camX - 20f, SURFACE_Y, camX + viewW + 20f, WORLD_H + 20f, fill)
+        val body = 0xFF8E1F2B.toInt()
+        val dark = 0xFF5E121B.toInt()
+        // Arms reaching up
+        for (a in 0 until 8) {
+            val base = (a - 3.5f) * 28f
+            var px = cx + base
+            var py = cy - 160f
+            var ang = -PI_F / 2f + (a - 3.5f) * 0.18f
+            for (seg in 0 until 10) {
+                ang += sin(t * 2.2f + a * 0.9f + seg * 0.5f) * 0.12f
+                val len = 38f * rise
+                val nx = px + cos(ang) * len
+                val ny = py + sin(ang) * len
+                stroke.color = if (seg % 2 == 0) body else dark
+                stroke.strokeWidth = 30f * (1f - seg / 11f) + 4f
+                c.drawLine(px, py, nx, ny, stroke)
+                px = nx
+                py = ny
+            }
+        }
+        // Two long feeding tentacles: one wraps the diver, one the boat if there is one.
+        fun tentacle(tx: Float, ty: Float, delay: Float) {
+            val reach = clamp((st - delay) / 1f, 0f, 1f)
+            if (reach <= 0f) return
+            val sx = cx
+            val sy = cy - 180f
+            val ex = lerp(sx, tx, reach)
+            val ey = lerp(sy, ty, reach)
+            var px = sx
+            var py = sy
+            for (seg in 1..14) {
+                val f = seg / 14f
+                val nx = lerp(sx, ex, f) + sin(f * 6f + t * 3f) * 30f * (1f - f)
+                val ny = lerp(sy, ey, f)
+                stroke.color = body
+                stroke.strokeWidth = 18f * (1f - f) + 7f
+                c.drawLine(px, py, nx, ny, stroke)
+                px = nx
+                py = ny
+            }
+            // Club with suckers, curled around the target
+            fill.color = body
+            c.drawCircle(ex, ey, 22f, fill)
+            fill.color = 0xFFF2C6CB.toInt()
+            for (k in 0..4) c.drawCircle(ex + cos(k * 1.26f + t) * 14f, ey + sin(k * 1.26f + t) * 14f, 4f, fill)
+        }
+        tentacle(g.diver.x, g.diver.y, 0.6f)
+        val b = g.boat
+        if (b != null) tentacle(b.x, SURFACE_Y + 20f, 1.1f)
+        // Mantle (pointing down into the deep) and the huge eye
+        path.reset()
+        path.moveTo(cx - 95f, cy - 150f)
+        path.quadTo(cx - 120f, cy + 120f, cx, cy + 380f)
+        path.quadTo(cx + 120f, cy + 120f, cx + 95f, cy - 150f)
+        path.close()
+        fill.color = body
+        c.drawPath(path, fill)
+        rect.set(cx - 100f, cy - 210f, cx + 100f, cy - 60f)
+        c.drawOval(rect, fill)
+        fill.color = 0xFFF4EBD0.toInt()
+        c.drawCircle(cx - 40f, cy - 135f, 34f, fill)
+        fill.color = 0xFF0B0B0B.toInt()
+        c.drawCircle(cx - 40f, cy - 135f, 22f, fill)
+        fill.color = 0xFFFFFFFF.toInt()
+        c.drawCircle(cx - 48f, cy - 144f, 7f, fill)
+    }
     fun drawTitleBackdrop(c: Canvas, g: Game, w: Int, h: Int) {
         prepare(w, h)
         val world = g.world
@@ -489,6 +757,7 @@ class Renderer {
                 c.drawCircle(cos(pa) * s * 0.47f, -s * 0.55f + sin(pa) * s * 0.58f, s * 0.07f * o.camo, fill)
             }
         }
+        drawGear(c, o.gear, s, o.satchelBags, t, alpha)
         c.restore()
 
         // Eyes: positions rotate with the body, but the slit pupils stay level with the horizon.
@@ -595,191 +864,294 @@ class Renderer {
         c.drawRoundRect(rect, 4f, 4f, stroke)
         fill.color = 0xFF777777.toInt()
         c.drawCircle(44f, 7f, 4f, fill)
-        // Arm and tool
+        // Arm and tool. Tools are drawn big and bold so you can see what you're using.
         stroke.color = sk.suit
         stroke.strokeWidth = 7f
         if (acting && poking) {
-            val jab = sin(actPhase) * 5f
-            c.drawLine(12f, 2f, 26f, -24f + jab, stroke)
+            val jab = sin(actPhase) * 7f
+            c.drawLine(12f, 2f, 26f, -26f + jab, stroke)
             c.save()
-            c.translate(26f, -24f + jab)
-            c.rotate(-90f)
-            drawHarpoonShape(c, harpoonId, 30f, t)
+            c.translate(26f, -26f + jab)
+            c.rotate(-80f)
+            drawHarpoonShape(c, harpoonId, 58f, t)
             c.restore()
         } else if (acting) {
-            val saw = sin(actPhase) * 5f
-            c.drawLine(12f, 2f, 44f, 12f + saw, stroke)
+            val saw = sin(actPhase) * 6f
+            c.drawLine(12f, 2f, 46f, 12f + saw, stroke)
             c.save()
-            c.translate(44f, 12f + saw)
-            c.rotate(-8f)
-            drawCutterShape(c, cutterId, 22f, t)
+            c.translate(46f, 12f + saw)
+            c.rotate(-8f + saw)
+            drawCutterShape(c, cutterId, 52f, t, actPhase)
             c.restore()
         } else {
-            c.drawLine(12f, 3f, 32f, 13f, stroke)
+            c.drawLine(12f, 3f, 32f, 14f, stroke)
             c.save()
-            c.translate(32f, 13f)
-            c.rotate(35f)
-            drawCutterShape(c, cutterId, 17f, t)
+            c.translate(32f, 14f)
+            c.rotate(30f)
+            drawCutterShape(c, cutterId, 36f, t, 0f)
             c.restore()
         }
+        // Gloved hand over the grip
+        fill.color = sk.suitDark
+        if (acting && poking) c.drawCircle(26f, -26f + sin(actPhase) * 7f, 5f, fill)
+        else if (acting) c.drawCircle(46f, 12f + sin(actPhase) * 6f, 5f, fill)
+        else c.drawCircle(32f, 14f, 4.5f, fill)
     }
 
     /** Shop icon for a tool, centered at (x, y), about [size] long. */
     fun drawToolIcon(c: Canvas, cat: ShopCategory, id: String, x: Float, y: Float, size: Float, t: Float) {
         c.save()
-        c.translate(x - size * 0.4f, y + size * 0.15f)
+        c.translate(x - size * 0.38f, y + size * 0.12f)
         c.rotate(-25f)
-        val sc = size / 30f
+        val sc = size / 40f
         c.scale(sc, sc)
-        if (cat == ShopCategory.HARPOON) drawHarpoonShape(c, id, 26f, t) else drawCutterShape(c, id, 26f, t)
+        if (cat == ShopCategory.HARPOON) drawHarpoonShape(c, id, 34f, t) else drawCutterShape(c, id, 34f, t, t * 6f)
         c.restore()
     }
 
-    /** Cutter pointing along +x from the hand at the origin; [l] is the blade length. */
-    private fun drawCutterShape(c: Canvas, id: String, l: Float, t: Float) {
+    /** Soft glow drawn as a few widening, fading strokes. */
+    private fun glowLine(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, color: Int, width: Float, strength: Float) {
+        for (i in 3 downTo 1) {
+            stroke.color = withAlpha(color, (strength * 38f * (4 - i)).toInt())
+            stroke.strokeWidth = width * (1f + i * 0.9f)
+            c.drawLine(x0, y0, x1, y1, stroke)
+        }
+    }
+
+    /** Cutter pointing along +x from the hand at the origin; [l] is the blade length, [phase] animates it. */
+    private fun drawCutterShape(c: Canvas, id: String, l: Float, t: Float, phase: Float) {
         when (id) {
             "shears" -> {
-                stroke.color = 0xFFCFD6DB.toInt()
-                stroke.strokeWidth = l * 0.12f
-                c.drawLine(-l * 0.15f, -l * 0.12f, l, l * 0.05f, stroke)
-                c.drawLine(-l * 0.15f, l * 0.12f, l, -l * 0.05f, stroke)
-                stroke.color = 0xFFFF7A3D.toInt()
-                stroke.strokeWidth = l * 0.09f
-                c.drawCircle(-l * 0.3f, -l * 0.17f, l * 0.13f, stroke)
-                c.drawCircle(-l * 0.3f, l * 0.17f, l * 0.13f, stroke)
-                fill.color = 0xFF555555.toInt()
-                c.drawCircle(l * 0.25f, 0f, l * 0.05f, fill)
+                // Big orange-handled net shears that snip open and shut while cutting.
+                val open = 0.12f + 0.16f * (0.5f + 0.5f * sin(phase))
+                for (side in intArrayOf(-1, 1)) {
+                    c.save()
+                    c.rotate(deg(open) * side)
+                    path.reset()
+                    path.moveTo(l * 0.05f, -l * 0.06f * side)
+                    path.lineTo(l * 1.05f, 0f)
+                    path.lineTo(l * 0.05f, l * 0.07f * side)
+                    path.close()
+                    fill.color = 0xFFDCE4EA.toInt()
+                    c.drawPath(path, fill)
+                    stroke.color = 0xFF9AA8B2.toInt()
+                    stroke.strokeWidth = l * 0.025f
+                    c.drawLine(l * 0.1f, 0f, l * 0.95f, 0f, stroke)
+                    stroke.color = 0xFFFF7A3D.toInt()
+                    stroke.strokeWidth = l * 0.08f
+                    c.drawLine(0f, 0f, -l * 0.3f, l * 0.1f * side, stroke)
+                    c.drawCircle(-l * 0.42f, l * 0.14f * side, l * 0.12f, stroke)
+                    c.restore()
+                }
+                fill.color = 0xFF3B3B3B.toInt()
+                c.drawCircle(0f, 0f, l * 0.055f, fill)
+                fill.color = 0xFFFFFFFF.toInt()
+                c.drawCircle(-l * 0.01f, -l * 0.015f, l * 0.02f, fill)
             }
             "coral" -> {
-                fill.color = 0xFF2EC4B6.toInt()
-                c.drawRect(-l * 0.35f, -l * 0.08f, 0f, l * 0.08f, fill)
+                // Pink crystal blade grown from coral, with a glowing core and drifting sparkles.
+                fill.color = 0xFF1C8C86.toInt()
+                c.drawRect(-l * 0.35f, -l * 0.07f, 0f, l * 0.07f, fill)
+                stroke.color = 0xFF7DF2E6.toInt()
+                stroke.strokeWidth = l * 0.025f
+                for (k in 0..2) c.drawLine(-l * (0.3f - k * 0.1f), -l * 0.07f, -l * (0.25f - k * 0.1f), l * 0.07f, stroke)
+                glowLine(c, l * 0.05f, 0f, l * 1.1f, 0f, 0xFFFF6F91.toInt(), l * 0.08f, 0.8f + 0.2f * sin(t * 3f))
                 path.reset()
-                path.moveTo(0f, -l * 0.12f)
-                path.lineTo(l * 0.3f, -l * 0.2f)
-                path.lineTo(l * 0.45f, -l * 0.08f)
-                path.lineTo(l * 0.7f, -l * 0.18f)
-                path.lineTo(l * 1.05f, 0f)
-                path.lineTo(l * 0.7f, l * 0.12f)
-                path.lineTo(l * 0.4f, l * 0.06f)
-                path.lineTo(l * 0.2f, l * 0.14f)
-                path.lineTo(0f, l * 0.1f)
+                path.moveTo(0f, -l * 0.13f)
+                path.lineTo(l * 0.28f, -l * 0.24f)
+                path.lineTo(l * 0.42f, -l * 0.1f)
+                path.lineTo(l * 0.62f, -l * 0.22f)
+                path.lineTo(l * 0.78f, -l * 0.08f)
+                path.lineTo(l * 1.18f, 0f)
+                path.lineTo(l * 0.76f, l * 0.12f)
+                path.lineTo(l * 0.52f, l * 0.06f)
+                path.lineTo(l * 0.3f, l * 0.17f)
+                path.lineTo(0f, l * 0.11f)
                 path.close()
                 fill.color = 0xFFFF6F91.toInt()
                 c.drawPath(path, fill)
                 stroke.color = 0xFFFFC2D1.toInt()
-                stroke.strokeWidth = l * 0.04f
-                c.drawLine(l * 0.05f, -l * 0.01f, l * 0.9f, 0f, stroke)
+                stroke.strokeWidth = l * 0.03f
+                c.drawLine(l * 0.05f, -l * 0.01f, l * 1.05f, 0f, stroke)
+                fill.color = 0xFFFFFFFF.toInt()
+                for (k in 0..3) {
+                    val f = ((t * 0.7f + k * 0.27f) % 1f)
+                    fill.color = withAlpha(0xFFFFFFFF.toInt(), (230 * (1f - f)).toInt())
+                    c.drawCircle(l * (0.2f + f * 0.9f), -l * 0.2f * sin(k * 2.1f + t), l * 0.025f, fill)
+                }
             }
             "ink" -> {
-                stroke.color = withAlpha(0xFFC77DFF.toInt(), (90 + 60 * sin(t * 4f)).toInt())
-                stroke.strokeWidth = l * 0.32f
-                c.drawLine(l * 0.05f, 0f, l * 1.15f, 0f, stroke)
-                fill.color = 0xFF2B1140.toInt()
-                rect.set(0f, -l * 0.08f, l * 1.15f, l * 0.08f)
-                c.drawRoundRect(rect, l * 0.08f, l * 0.08f, fill)
-                stroke.color = 0xFFE0AAFF.toInt()
-                stroke.strokeWidth = l * 0.04f
-                c.drawLine(l * 0.05f, 0f, l * 1.1f, 0f, stroke)
-                fill.color = 0xFF111111.toInt()
-                c.drawRect(-l * 0.35f, -l * 0.09f, 0f, l * 0.09f, fill)
+                // A long energy blade that pulses deep purple, with a white-hot core.
+                val pulse = 0.75f + 0.25f * sin(t * 5f + phase)
+                glowLine(c, l * 0.05f, 0f, l * 1.5f, 0f, 0xFFC77DFF.toInt(), l * 0.14f, pulse)
+                fill.color = 0xFF3A0F5C.toInt()
+                rect.set(0f, -l * 0.11f, l * 1.5f, l * 0.11f)
+                c.drawRoundRect(rect, l * 0.11f, l * 0.11f, fill)
+                stroke.color = withAlpha(0xFFF3E0FF.toInt(), (200 + 55 * pulse).toInt().coerceAtMost(255))
+                stroke.strokeWidth = l * 0.06f
+                c.drawLine(l * 0.04f, 0f, l * 1.46f, 0f, stroke)
+                // Energy ripples running up the blade
+                fill.color = 0xFFEBD4FF.toInt()
+                for (k in 0..4) {
+                    val f = ((t * 1.6f + k * 0.2f) % 1f)
+                    c.drawCircle(l * (0.08f + f * 1.38f), 0f, l * 0.035f * (1f - f * 0.5f), fill)
+                }
+                // Hilt: black grip, violet cross-guard, glowing pommel
+                fill.color = 0xFF151018.toInt()
+                c.drawRect(-l * 0.4f, -l * 0.08f, 0f, l * 0.08f, fill)
+                stroke.color = 0xFF5A3A7A.toInt()
+                stroke.strokeWidth = l * 0.02f
+                for (k in 0..3) c.drawLine(-l * (0.36f - k * 0.09f), -l * 0.08f, -l * (0.32f - k * 0.09f), l * 0.08f, stroke)
                 fill.color = 0xFF7B2CBF.toInt()
-                c.drawRect(-l * 0.04f, -l * 0.2f, l * 0.04f, l * 0.2f, fill)
+                rect.set(-l * 0.05f, -l * 0.24f, l * 0.05f, l * 0.24f)
+                c.drawRoundRect(rect, l * 0.04f, l * 0.04f, fill)
+                fill.color = withAlpha(0xFFC77DFF.toInt(), (180 * pulse).toInt())
+                c.drawCircle(-l * 0.44f, 0f, l * 0.08f, fill)
             }
             "kraken" -> {
-                fill.color = 0xFF5A189A.toInt()
-                c.drawRect(-l * 0.4f, -l * 0.08f, 0f, l * 0.08f, fill)
-                stroke.color = 0xFFB5179E.toInt()
-                stroke.strokeWidth = l * 0.05f
-                c.drawCircle(-l * 0.48f, l * 0.12f, l * 0.11f, stroke)
-                c.drawCircle(-l * 0.48f, l * 0.12f, l * 0.05f, stroke)
-                fill.color = 0xFFF8C7E8.toInt()
-                for (i in 0 until 3) c.drawCircle(-l * 0.32f + i * l * 0.1f, 0f, l * 0.03f, fill)
+                // A curved teal blade with a living tentacle coiled round the handle.
+                glowLine(c, l * 0.1f, -l * 0.12f, l * 1.1f, -l * 0.18f, 0xFF4FF0D8.toInt(), l * 0.06f, 0.7f + 0.3f * sin(t * 4f))
                 path.reset()
                 path.moveTo(0f, -l * 0.1f)
-                path.quadTo(l * 0.6f, -l * 0.38f, l * 1.12f, -l * 0.16f)
-                path.quadTo(l * 0.6f, -l * 0.04f, 0f, l * 0.1f)
+                path.quadTo(l * 0.6f, -l * 0.46f, l * 1.22f, -l * 0.2f)
+                path.quadTo(l * 0.7f, -l * 0.08f, l * 0.05f, l * 0.11f)
                 path.close()
-                fill.color = 0xFF2EC4B6.toInt()
+                fill.color = 0xFF1FB5A3.toInt()
                 c.drawPath(path, fill)
                 stroke.color = 0xFFB8F2E6.toInt()
-                stroke.strokeWidth = l * 0.035f
+                stroke.strokeWidth = l * 0.03f
                 c.drawPath(path, stroke)
+                fill.color = 0xFF5A189A.toInt()
+                c.drawRect(-l * 0.42f, -l * 0.08f, 0f, l * 0.08f, fill)
+                // Coiling tentacle with suckers
+                stroke.color = 0xFFD0249E.toInt()
+                stroke.strokeWidth = l * 0.06f
+                var px = -l * 0.42f
+                var py = 0f
+                for (k in 1..8) {
+                    val a = k * 0.9f + sin(t * 3f) * 0.3f
+                    val nx = -l * 0.42f + k * l * 0.055f
+                    val ny = sin(a) * l * 0.12f
+                    c.drawLine(px, py, nx, ny, stroke)
+                    px = nx
+                    py = ny
+                }
+                fill.color = 0xFFF8C7E8.toInt()
+                for (k in 0..3) c.drawCircle(-l * 0.36f + k * l * 0.09f, sin(k * 1.8f + 0.9f) * l * 0.1f, l * 0.025f, fill)
+                stroke.strokeWidth = l * 0.05f
+                stroke.color = 0xFFD0249E.toInt()
+                c.drawCircle(-l * 0.52f, l * 0.1f, l * 0.09f, stroke)
             }
             else -> {
+                // Classic dive knife: big, serrated spine, brass guard and a glint of light.
                 fill.color = 0xFF222222.toInt()
-                c.drawRect(-l * 0.35f, -l * 0.09f, 0f, l * 0.09f, fill)
+                rect.set(-l * 0.38f, -l * 0.09f, 0f, l * 0.09f)
+                c.drawRoundRect(rect, l * 0.05f, l * 0.05f, fill)
+                fill.color = 0xFFC8A24A.toInt()
+                c.drawRect(-l * 0.04f, -l * 0.18f, l * 0.03f, l * 0.18f, fill)
                 path.reset()
-                path.moveTo(0f, -l * 0.12f)
-                path.lineTo(l, -l * 0.02f)
-                path.lineTo(l * 0.75f, l * 0.12f)
-                path.lineTo(0f, l * 0.12f)
+                path.moveTo(l * 0.03f, -l * 0.12f)
+                path.lineTo(l * 1.05f, -l * 0.02f)
+                path.lineTo(l * 0.8f, l * 0.13f)
+                path.lineTo(l * 0.03f, l * 0.13f)
                 path.close()
-                fill.color = 0xFFCFD6DB.toInt()
+                fill.color = 0xFFDCE4EA.toInt()
                 c.drawPath(path, fill)
+                stroke.color = 0xFF8D98A0.toInt()
+                stroke.strokeWidth = l * 0.025f
+                var x = l * 0.1f
+                while (x < l * 0.6f) {
+                    c.drawLine(x, -l * 0.115f, x + l * 0.04f, -l * 0.16f, stroke)
+                    x += l * 0.07f
+                }
+                val g = (t * 0.6f) % 1f
+                stroke.color = withAlpha(0xFFFFFFFF.toInt(), (200 * (1f - g)).toInt())
+                stroke.strokeWidth = l * 0.03f
+                c.drawLine(l * (0.1f + g * 0.6f), l * 0.02f, l * (0.2f + g * 0.6f), l * 0.0f, stroke)
             }
         }
     }
 
     /** Harpoon pointing along +x from the hand at the origin. */
-    @Suppress("UNUSED_PARAMETER")
     private fun drawHarpoonShape(c: Canvas, id: String, l: Float, t: Float) {
         when (id) {
             "barbed" -> {
-                stroke.color = 0xFF8D99AE.toInt()
-                stroke.strokeWidth = l * 0.08f
-                c.drawLine(-l * 0.3f, 0f, l, 0f, stroke)
-                fill.color = 0xFFCFD6DB.toInt()
+                stroke.color = 0xFF6D4C3D.toInt()
+                stroke.strokeWidth = l * 0.07f
+                c.drawLine(-l * 0.35f, 0f, l * 0.95f, 0f, stroke)
+                stroke.color = 0xFFFF6B5B.toInt()
+                stroke.strokeWidth = l * 0.04f
+                for (k in 0..2) c.drawLine(-l * (0.32f - k * 0.05f), -l * 0.08f, -l * (0.28f - k * 0.05f), l * 0.08f, stroke)
                 path.reset()
-                path.moveTo(l, -l * 0.1f)
-                path.lineTo(l * 1.28f, 0f)
-                path.lineTo(l, l * 0.1f)
+                path.moveTo(l * 0.92f, -l * 0.1f)
+                path.lineTo(l * 1.3f, 0f)
+                path.lineTo(l * 0.92f, l * 0.1f)
                 path.close()
+                fill.color = 0xFFDCE4EA.toInt()
                 c.drawPath(path, fill)
-                stroke.color = 0xFFCFD6DB.toInt()
-                stroke.strokeWidth = l * 0.05f
-                c.drawLine(l * 1.02f, -l * 0.09f, l * 0.84f, -l * 0.2f, stroke)
-                c.drawLine(l * 1.02f, l * 0.09f, l * 0.84f, l * 0.2f, stroke)
+                stroke.color = 0xFFDCE4EA.toInt()
+                stroke.strokeWidth = l * 0.045f
+                c.drawLine(l * 0.98f, -l * 0.08f, l * 0.78f, -l * 0.2f, stroke)
+                c.drawLine(l * 0.98f, l * 0.08f, l * 0.78f, l * 0.2f, stroke)
+                c.drawLine(l * 0.72f, -l * 0.05f, l * 0.56f, -l * 0.15f, stroke)
+                c.drawLine(l * 0.72f, l * 0.05f, l * 0.56f, l * 0.15f, stroke)
             }
             "narwhal" -> {
+                glowLine(c, -l * 0.2f, 0f, l * 1.3f, 0f, 0xFFBFEFFF.toInt(), l * 0.06f, 0.5f + 0.3f * sin(t * 3f))
                 path.reset()
-                path.moveTo(-l * 0.3f, -l * 0.1f)
-                path.lineTo(l * 1.25f, 0f)
-                path.lineTo(-l * 0.3f, l * 0.1f)
+                path.moveTo(-l * 0.35f, -l * 0.11f)
+                path.lineTo(l * 1.35f, 0f)
+                path.lineTo(-l * 0.35f, l * 0.11f)
                 path.close()
                 fill.color = 0xFFF3EBD3.toInt()
                 c.drawPath(path, fill)
                 stroke.color = 0xFFB9A77C.toInt()
-                stroke.strokeWidth = l * 0.03f
-                for (i in 0 until 7) {
-                    val x = -l * 0.22f + i * l * 0.2f
-                    val half = l * 0.1f * (1f - (x + l * 0.3f) / (l * 1.55f))
-                    c.drawLine(x, -half, x + l * 0.08f, half, stroke)
+                stroke.strokeWidth = l * 0.028f
+                for (i in 0 until 10) {
+                    val x = -l * 0.3f + i * l * 0.16f
+                    val half = l * 0.11f * (1f - (x + l * 0.35f) / (l * 1.7f))
+                    c.drawLine(x, -half, x + l * 0.07f, half, stroke)
                 }
+                val g = (t * 0.5f) % 1f
+                fill.color = withAlpha(0xFFFFFFFF.toInt(), (220 * (1f - g)).toInt())
+                c.drawCircle(l * (-0.2f + g * 1.4f), -l * 0.02f, l * 0.03f, fill)
             }
             "trident" -> {
+                val glow = 0.6f + 0.4f * sin(t * 4f)
                 stroke.color = 0xFFE0B03C.toInt()
-                stroke.strokeWidth = l * 0.08f
-                c.drawLine(-l * 0.3f, 0f, l * 0.8f, 0f, stroke)
+                stroke.strokeWidth = l * 0.075f
+                c.drawLine(-l * 0.35f, 0f, l * 0.8f, 0f, stroke)
                 stroke.strokeWidth = l * 0.06f
-                c.drawLine(l * 0.8f, -l * 0.22f, l * 0.8f, l * 0.22f, stroke)
-                c.drawLine(l * 0.8f, -l * 0.22f, l * 1.12f, -l * 0.22f, stroke)
-                c.drawLine(l * 0.8f, 0f, l * 1.25f, 0f, stroke)
-                c.drawLine(l * 0.8f, l * 0.22f, l * 1.12f, l * 0.22f, stroke)
-                fill.color = 0xFFFFE08A.toInt()
-                c.drawCircle(l * 1.14f, -l * 0.22f, l * 0.04f, fill)
-                c.drawCircle(l * 1.27f, 0f, l * 0.04f, fill)
-                c.drawCircle(l * 1.14f, l * 0.22f, l * 0.04f, fill)
+                c.drawLine(l * 0.8f, -l * 0.24f, l * 0.8f, l * 0.24f, stroke)
+                for (py in floatArrayOf(-0.24f, 0f, 0.24f)) {
+                    val len = if (py == 0f) 1.3f else 1.15f
+                    c.drawLine(l * 0.8f, l * py, l * len, l * py, stroke)
+                    fill.color = withAlpha(0xFFFFE08A.toInt(), (120 * glow).toInt())
+                    c.drawCircle(l * (len + 0.03f), l * py, l * 0.08f, fill)
+                    path.reset()
+                    path.moveTo(l * len, l * py - l * 0.06f)
+                    path.lineTo(l * (len + 0.12f), l * py)
+                    path.lineTo(l * len, l * py + l * 0.06f)
+                    path.close()
+                    fill.color = 0xFFFFE08A.toInt()
+                    c.drawPath(path, fill)
+                }
+                fill.color = 0xFF2EC4B6.toInt()
+                c.drawCircle(l * 0.8f, 0f, l * 0.05f, fill)
             }
             else -> {
-                stroke.color = 0xFFCFD6DB.toInt()
-                stroke.strokeWidth = l * 0.08f
-                c.drawLine(-l * 0.3f, 0f, l, 0f, stroke)
-                fill.color = 0xFFCFD6DB.toInt()
+                stroke.color = 0xFF9AA5AD.toInt()
+                stroke.strokeWidth = l * 0.07f
+                c.drawLine(-l * 0.35f, 0f, l * 1.0f, 0f, stroke)
+                stroke.color = 0xFFDCE4EA.toInt()
+                stroke.strokeWidth = l * 0.025f
+                c.drawLine(-l * 0.3f, -l * 0.015f, l * 0.95f, -l * 0.015f, stroke)
                 path.reset()
-                path.moveTo(l, -l * 0.07f)
-                path.lineTo(l * 1.2f, 0f)
-                path.lineTo(l, l * 0.07f)
+                path.moveTo(l * 0.98f, -l * 0.08f)
+                path.lineTo(l * 1.25f, 0f)
+                path.lineTo(l * 0.98f, l * 0.08f)
                 path.close()
+                fill.color = 0xFFDCE4EA.toInt()
                 c.drawPath(path, fill)
             }
         }
@@ -929,6 +1301,12 @@ class Renderer {
                     fill.color = withAlpha(p.color, (200 * f).toInt())
                     c.drawCircle(p.x, p.y, p.size, fill)
                 }
+                PType.SPARK -> {
+                    fill.color = withAlpha(p.color, (90 * f).toInt())
+                    c.drawCircle(p.x, p.y, p.size * 2.2f, fill)
+                    fill.color = withAlpha(p.color, (240 * f).toInt())
+                    c.drawCircle(p.x, p.y, p.size, fill)
+                }
                 PType.FIBER -> {
                     stroke.color = withAlpha(p.color, (220 * f).toInt())
                     stroke.strokeWidth = 2f
@@ -975,6 +1353,18 @@ class Renderer {
         text.textSize = 3.2f * u
         text.color = WHITE
         c.drawText("${g.prefs.bags} bags", 7.8f * u, 16.2f * u, text)
+        // Time left before the giant squid comes
+        val left = g.timeLeft
+        val secs = kotlin.math.ceil(left).toInt()
+        val timeText = "Time left ${secs / 60}:${(secs % 60).toString().padStart(2, '0')}"
+        text.color = when {
+            left <= 20f && sin(g.time * 10f) > 0f -> 0xFFFF6B6B.toInt()
+            left <= 60f -> 0xFFFFB4AE.toInt()
+            else -> WHITE
+        }
+        c.drawText(timeText, 7.8f * u + measure("${g.prefs.bags} bags   ", 3.2f * u), 16.2f * u, text)
+        text.textSize = 3.2f * u
+        text.color = WHITE
 
         text.textSize = 3f * u
         c.drawText(
@@ -1178,6 +1568,7 @@ class Renderer {
         val (col, label) = when (target) {
             is GhostNet -> Pair(0xFF2FA36B.toInt(), "CUT")
             is Boat -> Pair(0xFFD9534F.toInt(), "POKE")
+            is Shark -> Pair(0xFFB23A8A.toInt(), "STAB")
             else -> Pair(0xFF5D6B75.toInt(), "")
         }
         val pressed = g.actionHeld && target != null
@@ -1190,6 +1581,7 @@ class Renderer {
         val progress = when (target) {
             is GhostNet -> target.frac
             is Boat -> target.holes.size.toFloat() / target.holesNeeded
+            is Shark -> target.hits.toFloat() / target.hitsNeeded
             else -> -1f
         }
         if (progress >= 0f) {
