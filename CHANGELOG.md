@@ -3,6 +3,11 @@
 All notable changes to Octopus Ghost Net Rescue are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.1] - 2027-01-02
+
+### Changed
+- Raids are rarer: at most one per reef, two from Reef 8. From Reef 10, extra raids come only when at least 3 warrior octopuses are ready to fight back (one more for every 2 extra warriors, up to 5 in all).
+
 ## [1.5.0] - 2027-01-02
 
 ### Added

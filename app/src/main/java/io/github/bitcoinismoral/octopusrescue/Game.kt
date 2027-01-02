@@ -35,6 +35,7 @@ class Game(val prefs: Prefs) {
         const val ARMOR_POKE = 0.6f
         const val SPEAR_STAB = 0.55f
         const val RAID_FIRST_LEVEL = 3
+        const val WARRIORS_FOR_EXTRA_RAIDS = 3
         const val SHARK_REACH = 95f
         const val STAB_TIME = 0.6f
         const val SHARK_FIRST_LEVEL = 7
@@ -871,12 +872,32 @@ class Game(val prefs: Prefs) {
                 }
             }
             if (levelTime >= nextRaidAt) {
-                // Let the last raid play out before the next one, so the reef never fills up for good.
-                if (boats.count { it.active } <= 2) raid() else nextRaidAt = levelTime + 10f
+                when {
+                    // Only so many raids per reef, unless you have the warriors to fight back.
+                    raidNo >= raidsAllowed -> nextRaidAt = levelTime + 15f
+                    // Let the last raid play out before the next one, so the reef never fills up for good.
+                    boats.count { it.active } > 2 -> nextRaidAt = levelTime + 10f
+                    else -> raid()
+                }
             }
         }
         for (b in boats) updateBoat(b, dt)
         boats.removeAll { it.gone }
+    }
+
+    /** Free, calm warrior (armored, spear-carrying) octopuses on this reef. */
+    private val warriorCount: Int get() = octopuses.count { it.state == OctoState.FREE && it.gear == Gear.ARMOR && it.shaken <= 0f }
+
+    /**
+     * Raids per reef: one on early reefs, two from Reef 8. From Reef 10, if you have at least
+     * WARRIORS_FOR_EXTRA_RAIDS warrior octopuses to fight back, more raids can come (one extra per
+     * two warriors beyond that, up to 5 in all).
+     */
+    private val raidsAllowed: Int get() {
+        val base = if (level >= 8) 2 else 1
+        val w = warriorCount
+        if (level < 10 || w < WARRIORS_FOR_EXTRA_RAIDS) return base
+        return min(5, base + 1 + (w - WARRIORS_FOR_EXTRA_RAIDS) / 2)
     }
 
     /**
